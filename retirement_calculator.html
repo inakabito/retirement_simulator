@@ -1,0 +1,3760 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>老後資金シミュレーター｜資産形成・取り崩し試算</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    input[type="range"] {
+      accent-color: #2563eb;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+    <!-- Header -->
+    <header class="mb-6 sm:mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <div>
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold mb-2 border border-blue-100">
+          <span>インフレ・運用利回り考慮（円単位）</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          老後資金シミュレーター
+        </h1>
+        <p class="text-sm text-slate-600 mt-1">
+          今の年齢を入力すると、老後に現在価値で<span class="font-semibold text-slate-800 tabular-nums" id="header-target-text">30,000,000円</span>を用意するために「今必要な額」を計算します。
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <button
+          id="open-wizard-btn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 transition shadow-sm"
+        >
+          <span>質問に答えて自動入力</span>
+        </button>
+        <button
+          id="reset-btn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 active:bg-slate-100 transition shadow-sm"
+        >
+          初期条件に戻す（2% / 5% / 65歳）
+        </button>
+      </div>
+    </header>
+
+    <!-- Guided Setup Banner -->
+    <div id="wizard-banner" class="mb-5 p-3.5 sm:px-5 rounded-2xl bg-gradient-to-r from-indigo-50 via-blue-50 to-slate-50 border border-indigo-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm">
+      <div class="flex items-start sm:items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-bold shrink-0">?</span>
+        <div>
+          <p class="text-xs sm:text-sm font-semibold text-slate-800">質問に答えるだけで、あなたに合った試算条件を自動入力できます</p>
+          <p class="text-[11px] text-slate-600">「何を試算するか」から順番に選ぶだけで、該当タブへ切り替え＆数値セットが完了します。</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 self-end sm:self-auto shrink-0">
+        <button id="banner-start-wizard-btn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-sm">
+          ガイドを始める
+        </button>
+        <button id="banner-close-btn" type="button" class="px-2 py-1.5 rounded-lg text-xs text-slate-400 hover:text-slate-600 hover:bg-white/60 transition" title="閉じる">✕</button>
+      </div>
+    </div>
+
+    <!-- Mode Tabs -->
+    <div class="mb-6 inline-flex flex-wrap p-1 rounded-xl bg-slate-200/80 border border-slate-200 gap-1" role="tablist">
+      <button
+        id="tab-reverse"
+        type="button"
+        role="tab"
+        aria-selected="true"
+        class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-sm transition"
+      >
+        目標額から逆算（今必要な額）
+      </button>
+      <button
+        id="tab-tsumitate"
+        type="button"
+        role="tab"
+        aria-selected="false"
+        class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition"
+      >
+        投信積立シミュレーション（〇円→〇歳）
+      </button>
+      <button
+        id="tab-portfolio"
+        type="button"
+        role="tab"
+        aria-selected="false"
+        class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition"
+      >
+        保有資産別（個別株・投信・現金）
+      </button>
+    </div>
+
+    <!-- View 1: Reverse Calculator -->
+    <div id="view-reverse">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Controls -->
+        <section class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <label for="current-age-input" class="text-sm font-semibold text-slate-800">
+                今の年齢
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input
+                  id="current-age-input"
+                  type="number"
+                  min="18"
+                  max="85"
+                  value="30"
+                  class="w-20 text-right font-bold text-lg text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                />
+                <span class="text-sm font-medium text-slate-600">歳</span>
+              </div>
+            </div>
+            <input
+              id="current-age-slider"
+              type="range"
+              min="18"
+              max="85"
+              value="30"
+              class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer"
+            />
+            <div class="flex justify-between text-xs text-slate-400 mt-1.5 tabular-nums">
+              <span>18歳</span>
+              <span>35歳</span>
+              <span>50歳</span>
+              <span>65歳</span>
+              <span>85歳</span>
+            </div>
+
+            <div class="mt-5 pt-5 border-t border-slate-100">
+              <div class="flex items-center justify-between mb-2">
+                <label for="retire-age-input" class="text-sm font-semibold text-slate-800">
+                  老後（目標達成）の年齢
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <input
+                    id="retire-age-input"
+                    type="number"
+                    min="40"
+                    max="90"
+                    value="65"
+                    class="w-20 text-right font-semibold text-base text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                  />
+                  <span class="text-sm font-medium text-slate-600">歳</span>
+                </div>
+              </div>
+              <div class="flex gap-2 mt-2">
+                <button type="button" data-retire="60" class="retire-preset flex-1 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">60歳</button>
+                <button type="button" data-retire="65" class="retire-preset flex-1 py-1.5 text-xs font-medium rounded-lg border border-blue-600 bg-blue-50 text-blue-700 transition">65歳（標準）</button>
+                <button type="button" data-retire="70" class="retire-preset flex-1 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">70歳</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Parameters Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+            <h2 class="text-sm font-semibold text-slate-800">前提条件（変更可能）</h2>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="inflation-input" class="block text-xs font-medium text-slate-600 mb-1">
+                  物価上昇率（年率）
+                </label>
+                <div class="relative">
+                  <input
+                    id="inflation-input"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="15"
+                    value="2.0"
+                    class="w-full pr-7 pl-3 py-2 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                  />
+                  <span class="absolute right-2.5 top-2 text-xs text-slate-500">%</span>
+                </div>
+              </div>
+              <div>
+                <label for="return-input" class="block text-xs font-medium text-slate-600 mb-1">
+                  運用利回り（年率）
+                </label>
+                <div class="relative">
+                  <input
+                    id="return-input"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="20"
+                    value="5.0"
+                    class="w-full pr-7 pl-3 py-2 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                  />
+                  <span class="absolute right-2.5 top-2 text-xs text-slate-500">%</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label for="target-pv-input" class="block text-xs font-medium text-slate-600 mb-1">
+                老後の目標額（現在価値）
+              </label>
+              <div class="relative">
+                <input
+                  id="target-pv-input"
+                  type="text"
+                  inputmode="numeric"
+                  value="30,000,000"
+                  class="w-full pr-8 pl-3 py-2 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                />
+                <span class="absolute right-3 top-2 text-xs text-slate-500">円</span>
+              </div>
+              <p id="target-pv-ref" class="text-[11px] text-slate-500 mt-1 text-right tabular-nums">参考: 3,000万円</p>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
+              <div>
+                <span class="text-xs font-medium text-slate-700 block">運用益への課税（20.315%）</span>
+                <span class="text-[11px] text-slate-500">NISA等の非課税枠を使う場合はOFF</span>
+              </div>
+              <button
+                id="tax-toggle"
+                type="button"
+                role="switch"
+                aria-checked="false"
+                class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-200 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <span
+                  id="tax-toggle-knob"
+                  class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 translate-x-0"
+                ></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Results & Chart -->
+        <section class="lg:col-span-7 space-y-5">
+          <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-6 shadow-md">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-medium text-slate-300" id="result-subtitle">
+                30歳から65歳まで（35年間）運用する場合
+              </span>
+              <span class="text-xs px-2.5 py-0.5 rounded-full bg-white/10 text-blue-200 font-medium tabular-nums" id="real-return-badge">
+                実質利回り 年2.94%
+              </span>
+            </div>
+
+            <div class="mt-2">
+              <p class="text-xs text-slate-300">今必要な額（一括投資の元本）</p>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span class="text-3xl sm:text-4xl font-bold tracking-tight text-white tabular-nums" id="needed-now-exact">
+                  10,876,816円
+                </span>
+              </div>
+            </div>
+
+            <div id="age-warning" class="hidden mt-3 px-3 py-2 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-100 text-xs">
+              現在の年齢が老後の目標年齢以上に設定されているため、運用期間0年として目標額そのものが必要です。
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5 pt-5 border-t border-white/10">
+              <div class="bg-white/5 rounded-xl p-3">
+                <p class="text-[11px] text-slate-300">老後時点の名目目標額</p>
+                <p class="text-sm sm:text-base font-bold text-white mt-0.5 tabular-nums" id="future-nominal-val">59,996,687円</p>
+                <p class="text-[11px] text-slate-400 tabular-nums" id="future-nominal-desc">物価上昇2.0%反映後</p>
+              </div>
+              <div class="bg-white/5 rounded-xl p-3">
+                <p class="text-[11px] text-slate-300">現金のまま持つ場合（今必要）</p>
+                <p class="text-sm sm:text-base font-bold text-amber-300 mt-0.5 tabular-nums" id="cash-needed-val">59,996,687円</p>
+                <p class="text-[11px] text-slate-400">インフレで目減りするため</p>
+              </div>
+              <div class="bg-white/5 rounded-xl p-3">
+                <p class="text-[11px] text-slate-300">参考：毎月積立なら</p>
+                <p class="text-sm sm:text-base font-bold text-emerald-300 mt-0.5 tabular-nums" id="monthly-pmt-val">54,288円/月</p>
+                <p class="text-[11px] text-slate-400">元本ゼロから積立の場合</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-sm font-semibold text-slate-800">資産推移シミュレーション</h2>
+                <p class="text-xs text-slate-500">名目額と実質価値（現在価値ベース）の推移</p>
+              </div>
+            </div>
+            <div class="relative h-72">
+              <canvas id="growth-chart"></canvas>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Bottom Section: Reference Table & Formula -->
+      <section class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-slate-800">年齢別・今必要な額の早見表</h2>
+            <span class="text-xs text-slate-500" id="table-condition-label">65歳目標 / 物価2.0% / 利回り5.0%</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="py-2 pr-3 font-medium">今の年齢</th>
+                  <th class="py-2 px-3 font-medium">運用年数</th>
+                  <th class="py-2 px-3 font-medium text-right">今必要な一括額</th>
+                  <th class="py-2 pl-3 font-medium text-right">老後時の名目目標</th>
+                </tr>
+              </thead>
+              <tbody id="age-table-body" class="divide-y divide-slate-100 tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+          <h2 class="text-sm font-semibold text-slate-800 mb-3">計算のしくみ</h2>
+          <div class="space-y-3 text-xs text-slate-600 leading-relaxed">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <p class="font-semibold text-slate-800 mb-1">1. 老後時点の名目目標額</p>
+              <p>物価上昇率 <span class="font-mono font-medium text-slate-800">i</span>、運用年数 <span class="font-mono font-medium text-slate-800">n</span> とすると、今の30,000,000円と同じ購買力を持つ将来の金額は次のようになります。</p>
+              <p class="mt-1.5 font-mono text-[11px] bg-white px-2.5 py-1.5 rounded border border-slate-200 text-slate-800">
+                将来目標額 = 目標額(現在価値) × (1 + i)ⁿ
+              </p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <p class="font-semibold text-slate-800 mb-1">2. 今必要な額（割引現在価値）</p>
+              <p>運用利回り <span class="font-mono font-medium text-slate-800">r</span> で年複利運用して将来目標額に到達するための元本です。</p>
+              <p class="mt-1.5 font-mono text-[11px] bg-white px-2.5 py-1.5 rounded border border-slate-200 text-slate-800">
+                今必要な額 = 目標額(現在価値) × ((1 + i) / (1 + r))ⁿ
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- View 2: Tsumitate Simulator -->
+    <div id="view-tsumitate" class="hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <section class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label for="tsu-monthly-input" class="text-sm font-semibold text-slate-800">
+                  毎月の積立額
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <input
+                    id="tsu-monthly-input"
+                    type="text"
+                    inputmode="numeric"
+                    value="30,000"
+                    class="w-36 text-right font-bold text-lg text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                  />
+                  <span class="text-sm font-medium text-slate-600">円</span>
+                </div>
+              </div>
+              <p id="tsu-monthly-ref" class="text-[11px] text-slate-500 mb-2 text-right tabular-nums">参考: 3万円</p>
+              <input
+                id="tsu-monthly-slider"
+                type="range"
+                min="1000"
+                max="200000"
+                step="1000"
+                value="30000"
+                class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer"
+              />
+              <div class="flex gap-1.5 mt-2.5">
+                <button type="button" data-monthly="10000" class="tsu-monthly-preset flex-1 py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">10,000円</button>
+                <button type="button" data-monthly="30000" class="tsu-monthly-preset flex-1 py-1.5 text-[11px] font-medium rounded-lg border border-blue-600 bg-blue-50 text-blue-700 transition tabular-nums">30,000円</button>
+                <button type="button" data-monthly="50000" class="tsu-monthly-preset flex-1 py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">50,000円</button>
+                <button type="button" data-monthly="100000" class="tsu-monthly-preset flex-1 py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">100,000円</button>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 grid grid-cols-2 gap-3">
+              <div>
+                <label for="tsu-start-age" class="block text-xs font-medium text-slate-600 mb-1">
+                  今の年齢
+                </label>
+                <div class="relative">
+                  <input
+                    id="tsu-start-age"
+                    type="number"
+                    min="18"
+                    max="85"
+                    value="30"
+                    class="w-full pr-8 pl-3 py-2 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                  />
+                  <span class="absolute right-2.5 top-2 text-xs text-slate-500">歳</span>
+                </div>
+              </div>
+              <div>
+                <label for="tsu-end-age" class="block text-xs font-medium text-slate-600 mb-1">
+                  何歳まで積立
+                </label>
+                <div class="relative">
+                  <input
+                    id="tsu-end-age"
+                    type="number"
+                    min="20"
+                    max="90"
+                    value="65"
+                    class="w-full pr-8 pl-3 py-2 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                  />
+                  <span class="absolute right-2.5 top-2 text-xs text-slate-500">歳</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" data-tsu-end="60" class="tsu-end-preset flex-1 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">60歳まで</button>
+              <button type="button" data-tsu-end="65" class="tsu-end-preset flex-1 py-1.5 text-xs font-medium rounded-lg border border-blue-600 bg-blue-50 text-blue-700 transition">65歳まで</button>
+              <button type="button" data-tsu-end="70" class="tsu-end-preset flex-1 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">70歳まで</button>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-xs font-semibold text-slate-800 block">途中の積立額変更（任意）</span>
+                  <span class="text-[11px] text-slate-500">〇歳から毎月〇〇円に変更（保有資産別と連動）</span>
+                </div>
+                <button
+                  id="tsu-add-contrib-btn"
+                  type="button"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm shrink-0"
+                >
+                  + 追加
+                </button>
+              </div>
+              <div id="tsu-contrib-changes-list" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+            <h2 class="text-sm font-semibold text-slate-800">前提条件（逆算タブと連動）</h2>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="tsu-inflation-input" class="block text-xs font-medium text-slate-600 mb-1">
+                  物価上昇率（年率）
+                </label>
+                <div class="relative">
+                  <input
+                    id="tsu-inflation-input"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="15"
+                    value="2.0"
+                    class="w-full pr-7 pl-3 py-2 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                  />
+                  <span class="absolute right-2.5 top-2 text-xs text-slate-500">%</span>
+                </div>
+              </div>
+              <div>
+                <label for="tsu-return-input" class="block text-xs font-medium text-slate-600 mb-1">
+                  運用利回り（年率）
+                </label>
+                <div class="relative">
+                  <input
+                    id="tsu-return-input"
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="20"
+                    value="5.0"
+                    class="w-full pr-7 pl-3 py-2 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                  />
+                  <span class="absolute right-2.5 top-2 text-xs text-slate-500">%</span>
+                </div>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
+              <div>
+                <span class="text-xs font-medium text-slate-700 block">運用益への課税（20.315%）</span>
+                <span class="text-[11px] text-slate-500">NISA等の非課税枠を使う場合はOFF</span>
+              </div>
+              <button
+                id="tsu-tax-toggle"
+                type="button"
+                role="switch"
+                aria-checked="false"
+                class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-200 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <span
+                  id="tsu-tax-toggle-knob"
+                  class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 translate-x-0"
+                ></span>
+              </button>
+            </div>
+            <div id="tsu-nisa-box" class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="tsu-nisa-remaining" class="text-[11px] font-semibold text-emerald-900">NISA 残り非課税投資可能額</label>
+                <span class="text-[10px] text-emerald-700 font-medium">生涯上限 1,800万円</span>
+              </div>
+              <div class="relative">
+                <input
+                  id="tsu-nisa-remaining"
+                  type="text"
+                  inputmode="numeric"
+                  value="18,000,000"
+                  class="w-full pr-8 pl-2.5 py-1.5 text-sm font-semibold text-right text-slate-800 bg-white border border-emerald-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 tabular-nums"
+                />
+                <span class="absolute right-2.5 top-1.5 text-xs text-slate-500">円</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <p id="tsu-nisa-status" class="text-[10px] text-emerald-700 leading-snug">枠内は非課税・超過分は課税口座で試算</p>
+                <p id="tsu-nisa-ref" class="text-[11px] text-slate-500 tabular-nums shrink-0">参考: 1,800万円</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="lg:col-span-7 space-y-5">
+          <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-6 shadow-md">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-medium text-slate-300" id="tsu-result-subtitle">
+                毎月30,000円を30歳から65歳まで（35年間）積立投資
+              </span>
+              <span class="text-xs px-2.5 py-0.5 rounded-full bg-white/10 text-emerald-300 font-medium tabular-nums" id="tsu-multiple-badge">
+                元本の約2.63倍
+              </span>
+            </div>
+
+            <div class="mt-2">
+              <p class="text-xs text-slate-300">積立終了時の予想資産額（名目額）</p>
+              <div class="flex items-baseline gap-2 mt-1">
+                <span class="text-3xl sm:text-4xl font-bold tracking-tight text-white tabular-nums" id="tsu-final-exact">
+                  33,144,060円
+                </span>
+              </div>
+            </div>
+
+            <div id="tsu-age-warning" class="hidden mt-3 px-3 py-2 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-100 text-xs">
+              積立終了年齢は「今の年齢」より大きい値に設定してください。
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5 pt-5 border-t border-white/10">
+              <div class="bg-white/5 rounded-xl p-3">
+                <p class="text-[11px] text-slate-300">現在価値ベース（実質）</p>
+                <p class="text-sm sm:text-base font-bold text-emerald-300 mt-0.5 tabular-nums" id="tsu-real-val">16,572,945円</p>
+                <p class="text-[11px] text-slate-400 tabular-nums" id="tsu-real-desc">物価上昇2.0%考慮後</p>
+              </div>
+              <div class="bg-white/5 rounded-xl p-3">
+                <p class="text-[11px] text-slate-300">積立元本の合計</p>
+                <p class="text-sm sm:text-base font-bold text-white mt-0.5 tabular-nums" id="tsu-principal-val">12,600,000円</p>
+                <p class="text-[11px] text-slate-400 tabular-nums" id="tsu-principal-desc">毎月30,000円 × 420回</p>
+              </div>
+              <div class="bg-white/5 rounded-xl p-3">
+                <p class="text-[11px] text-slate-300">運用益</p>
+                <p class="text-sm sm:text-base font-bold text-blue-300 mt-0.5 tabular-nums" id="tsu-gain-val">+20,544,060円</p>
+                <p class="text-[11px] text-slate-400" id="tsu-gain-desc">非課税想定</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+            <div class="mb-4">
+              <h2 class="text-sm font-semibold text-slate-800">積立資産の推移グラフ</h2>
+              <p class="text-xs text-slate-500">積立元本・名目予想額・実質価値（現在価値ベース）の比較</p>
+            </div>
+            <div class="relative h-72">
+              <canvas id="tsu-chart"></canvas>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- View 3: Portfolio (Individual Stocks / Index / Cash + Withdrawals) -->
+    <div id="view-portfolio" class="hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Portfolio Inputs -->
+        <section class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-slate-800">現在の保有資産と利回り</h2>
+              <span class="text-xs font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full tabular-nums" id="pf-current-total-badge">
+                合計 5,000,000円
+              </span>
+            </div>
+
+            <!-- Individual Stocks -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block"></span>
+                  個別株
+                </span>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-medium text-slate-600">配当を投信へ再投資</span>
+                  <button
+                    id="pf-stock-reinvest-toggle"
+                    type="button"
+                    role="switch"
+                    aria-checked="true"
+                    class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-indigo-600 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <span
+                      id="pf-stock-reinvest-knob"
+                      class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 translate-x-4"
+                    ></span>
+                  </button>
+                </div>
+              </div>
+              <div id="pf-reinvest-stop-box" class="bg-white px-2.5 py-2 rounded-lg border border-slate-200/80 space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label for="pf-reinvest-stop-mode" class="text-[11px] font-medium text-slate-600">再投資を辞める条件</label>
+                  <select id="pf-reinvest-stop-mode" class="px-2 py-1 text-[11px] font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="always">ずっと再投資する</option>
+                    <option value="age">〇歳になったら辞める</option>
+                    <option value="asset">資産評価額が〇円で辞める</option>
+                  </select>
+                </div>
+                <div id="pf-reinvest-stop-age-row" class="hidden flex items-center justify-end gap-1.5">
+                  <input
+                    id="pf-reinvest-stop-age"
+                    type="number"
+                    min="18"
+                    max="110"
+                    value="65"
+                    class="w-20 px-2 py-1 text-xs font-semibold text-right text-slate-800 bg-slate-50 border border-slate-200 rounded-md tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  <span class="text-[11px] text-slate-600">歳から辞める</span>
+                </div>
+                <div id="pf-reinvest-stop-asset-row" class="hidden space-y-0.5">
+                  <div class="flex items-center justify-end gap-1.5">
+                    <input
+                      id="pf-reinvest-stop-yen"
+                      type="text"
+                      inputmode="numeric"
+                      value="30,000,000"
+                      class="w-36 px-2 py-1 text-xs font-semibold text-right text-slate-800 bg-slate-50 border border-slate-200 rounded-md tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <span class="text-[11px] text-slate-600">円以上で辞める</span>
+                  </div>
+                  <p id="pf-reinvest-stop-yen-ref" class="text-[10px] text-slate-500 text-right tabular-nums">参考: 3,000万円</p>
+                </div>
+              </div>
+              <div class="space-y-2">
+                <div>
+                  <label for="pf-stock-amount" class="block text-[11px] text-slate-600 mb-1">保有額（合計）</label>
+                  <div class="relative">
+                    <input
+                      id="pf-stock-amount"
+                      type="text"
+                      inputmode="numeric"
+                      value="1,500,000"
+                      class="w-full pr-8 pl-2.5 py-1.5 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                    />
+                    <span class="absolute right-2.5 top-1.5 text-xs text-slate-500">円</span>
+                  </div>
+                  <p id="pf-stock-ref-input" class="text-[11px] text-slate-500 mt-1 text-right tabular-nums">参考: 150万円</p>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                  <span class="text-[11px] font-medium text-slate-600">NISA・特定口座の内訳を設定（任意）</span>
+                  <button
+                    id="pf-stock-split-toggle"
+                    type="button"
+                    role="switch"
+                    aria-checked="false"
+                    class="relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-300 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <span
+                      id="pf-stock-split-knob"
+                      class="pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow ring-0 transition duration-200 translate-x-0"
+                    ></span>
+                  </button>
+                </div>
+                <div id="pf-stock-split-box" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-lg bg-white border border-slate-200">
+                  <div>
+                    <label for="pf-stock-nisa" class="block text-[10px] font-semibold text-emerald-700 mb-1">NISA口座（非課税）</label>
+                    <div class="relative">
+                      <input id="pf-stock-nisa" type="text" inputmode="numeric" value="1,500,000" class="w-full pr-6 pl-2 py-1 text-xs font-semibold text-right text-slate-800 bg-slate-50 border border-slate-200 rounded-md tabular-nums" />
+                      <span class="absolute right-2 top-1 text-[10px] text-slate-500">円</span>
+                    </div>
+                    <p id="pf-stock-nisa-ref" class="text-[10px] text-slate-500 text-right mt-0.5 tabular-nums">参考: 150万円</p>
+                  </div>
+                  <div>
+                    <label for="pf-stock-taxable" class="block text-[10px] font-semibold text-amber-700 mb-1">特定口座（課税20.315%）</label>
+                    <div class="relative">
+                      <input id="pf-stock-taxable" type="text" inputmode="numeric" value="0" class="w-full pr-6 pl-2 py-1 text-xs font-semibold text-right text-slate-800 bg-slate-50 border border-slate-200 rounded-md tabular-nums" />
+                      <span class="absolute right-2 top-1 text-[10px] text-slate-500">円</span>
+                    </div>
+                    <p id="pf-stock-taxable-ref" class="text-[10px] text-slate-500 text-right mt-0.5 tabular-nums">参考: 0円</p>
+                  </div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="pf-stock-yield" class="block text-[11px] text-slate-600 mb-1">配当利回り</label>
+                  <div class="relative">
+                    <input
+                      id="pf-stock-yield"
+                      type="number"
+                      min="0"
+                      max="20"
+                      step="0.1"
+                      value="3.5"
+                      class="w-full pr-6 pl-2.5 py-1.5 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                    />
+                    <span class="absolute right-2 top-1.5 text-xs text-slate-500">%</span>
+                  </div>
+                </div>
+                <div>
+                  <label for="pf-stock-growth" class="block text-[11px] text-slate-600 mb-1">株価上昇率（年率）</label>
+                  <div class="relative">
+                    <input
+                      id="pf-stock-growth"
+                      type="number"
+                      min="-20"
+                      max="30"
+                      step="0.1"
+                      value="0.0"
+                      class="w-full pr-6 pl-2.5 py-1.5 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                    />
+                    <span class="absolute right-2 top-1.5 text-xs text-slate-500">%</span>
+                  </div>
+                </div>
+              </div>
+              <div class="pt-2 border-t border-slate-200/80 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-medium text-slate-700">元本を毎年追加する</span>
+                  <button
+                    id="pf-stock-add-toggle"
+                    type="button"
+                    role="switch"
+                    aria-checked="false"
+                    class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-300 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <span
+                      id="pf-stock-add-knob"
+                      class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 translate-x-0"
+                    ></span>
+                  </button>
+                </div>
+                <div id="pf-stock-add-box" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
+                  <div class="sm:col-span-7">
+                    <label for="pf-stock-add-amount" class="block text-[11px] text-slate-600 mb-1">元本追加（年額）</label>
+                    <div class="relative">
+                      <input
+                        id="pf-stock-add-amount"
+                        type="text"
+                        inputmode="numeric"
+                        value="0"
+                        class="w-full pr-11 pl-2.5 py-1.5 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                      />
+                      <span class="absolute right-2.5 top-1.5 text-xs text-slate-500">円/年</span>
+                    </div>
+                    <p id="pf-stock-add-ref" class="text-[11px] text-slate-500 mt-1 text-right tabular-nums">参考: 0円</p>
+                  </div>
+                  <div class="sm:col-span-5">
+                    <label for="pf-stock-add-years" class="block text-[11px] text-slate-600 mb-1">追加期間</label>
+                    <div class="relative">
+                      <input
+                        id="pf-stock-add-years"
+                        type="number"
+                        min="0"
+                        max="80"
+                        value="10"
+                        class="w-full pr-10 pl-2.5 py-1.5 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                      />
+                      <span class="absolute right-2.5 top-1.5 text-xs text-slate-500">年間</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="pt-2 border-t border-slate-200/80 grid grid-cols-2 gap-2">
+                <div class="flex items-center justify-between gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+                  <span class="text-[11px] font-medium text-slate-700">評価額に株を含める</span>
+                  <button
+                    id="pf-include-stock-toggle"
+                    type="button"
+                    role="switch"
+                    aria-checked="true"
+                    class="relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-indigo-600 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <span
+                      id="pf-include-stock-knob"
+                      class="pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow ring-0 transition duration-200 translate-x-3"
+                    ></span>
+                  </button>
+                </div>
+                <div class="flex items-center justify-between gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+                  <span class="text-[11px] font-medium text-slate-700">評価額に配当を含める</span>
+                  <button
+                    id="pf-include-div-toggle"
+                    type="button"
+                    role="switch"
+                    aria-checked="true"
+                    class="relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-indigo-600 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <span
+                      id="pf-include-div-knob"
+                      class="pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow ring-0 transition duration-200 translate-x-3"
+                    ></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Index Funds -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>
+                  インデックス投資
+                </span>
+                <span class="text-[11px] text-slate-500">複利運用</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                <div class="sm:col-span-7">
+                  <label for="pf-index-amount" class="block text-[11px] text-slate-600 mb-1">保有額</label>
+                  <div class="relative">
+                    <input
+                      id="pf-index-amount"
+                      type="text"
+                      inputmode="numeric"
+                      value="2,500,000"
+                      class="w-full pr-8 pl-2.5 py-1.5 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                    />
+                    <span class="absolute right-2.5 top-1.5 text-xs text-slate-500">円</span>
+                  </div>
+                  <p id="pf-index-ref-input" class="text-[11px] text-slate-500 mt-1 text-right tabular-nums">参考: 250万円</p>
+                </div>
+                <div class="sm:col-span-5">
+                  <label for="pf-index-return" class="block text-[11px] text-slate-600 mb-1">運用利回り</label>
+                  <div class="relative">
+                    <input
+                      id="pf-index-return"
+                      type="number"
+                      min="0"
+                      max="20"
+                      step="0.1"
+                      value="5.0"
+                      class="w-full pr-6 pl-2.5 py-1.5 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                    />
+                    <span class="absolute right-2 top-1.5 text-xs text-slate-500">%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cash / Deposits -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+                  現預金など
+                </span>
+                <span class="text-[11px] text-slate-500">利回り 0% 固定</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                <div class="sm:col-span-7">
+                  <label for="pf-cash-amount" class="block text-[11px] text-slate-600 mb-1">保有額</label>
+                  <div class="relative">
+                    <input
+                      id="pf-cash-amount"
+                      type="text"
+                      inputmode="numeric"
+                      value="1,000,000"
+                      class="w-full pr-8 pl-2.5 py-1.5 text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                    />
+                    <span class="absolute right-2.5 top-1.5 text-xs text-slate-500">円</span>
+                  </div>
+                  <p id="pf-cash-ref-input" class="text-[11px] text-slate-500 mt-1 text-right tabular-nums">参考: 100万円</p>
+                </div>
+                <div class="sm:col-span-5">
+                  <label class="block text-[11px] text-slate-600 mb-1">運用利回り</label>
+                  <div class="w-full px-2.5 py-1.5 text-sm font-semibold text-slate-500 bg-slate-100 border border-slate-200 rounded-lg tabular-nums">
+                    0.0 %
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Age & Optional Monthly Addition -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+            <h2 class="text-sm font-semibold text-slate-800">運用期間・追加積立（任意）</h2>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label for="pf-start-age" class="block text-[11px] font-medium text-slate-600 mb-1">今の年齢</label>
+                <div class="relative">
+                  <input
+                    id="pf-start-age"
+                    type="number"
+                    min="18"
+                    max="85"
+                    value="30"
+                    class="w-full pr-6 pl-2 py-2 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                  />
+                  <span class="absolute right-2 top-2 text-xs text-slate-500">歳</span>
+                </div>
+              </div>
+              <div>
+                <label for="pf-end-age" class="block text-[11px] font-medium text-slate-600 mb-1">積立終了年齢</label>
+                <div class="relative">
+                  <input
+                    id="pf-end-age"
+                    type="number"
+                    min="20"
+                    max="90"
+                    value="65"
+                    class="w-full pr-6 pl-2 py-2 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                  />
+                  <span class="absolute right-2 top-2 text-xs text-slate-500">歳</span>
+                </div>
+              </div>
+              <div>
+                <label for="pf-sim-max-age" class="block text-[11px] font-medium text-slate-600 mb-1">試算上限年齢</label>
+                <div class="relative">
+                  <input
+                    id="pf-sim-max-age"
+                    type="number"
+                    min="50"
+                    max="110"
+                    value="100"
+                    class="w-full pr-6 pl-2 py-2 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                  />
+                  <span class="absolute right-2 top-2 text-xs text-slate-500">歳</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label for="pf-monthly-index" class="block text-xs font-medium text-slate-600 mb-1">
+                インデックスへの追加積立（毎月・任意）
+              </label>
+              <div class="relative">
+                <input
+                  id="pf-monthly-index"
+                  type="text"
+                  inputmode="numeric"
+                  value="30,000"
+                  class="w-full pr-12 pl-3 py-2 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                />
+                <span class="absolute right-3 top-2 text-xs text-slate-500">円/月</span>
+              </div>
+              <p id="pf-monthly-index-ref" class="text-[11px] text-slate-500 mt-1 text-right tabular-nums">参考: 0円</p>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-xs font-semibold text-slate-800 block">途中の積立額変更（任意）</span>
+                  <span class="text-[11px] text-slate-500">〇歳から毎月〇〇円に変更（投信積立タブと連動）</span>
+                </div>
+                <button
+                  id="pf-add-contrib-btn"
+                  type="button"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm shrink-0"
+                >
+                  + 追加
+                </button>
+              </div>
+              <div id="pf-contrib-changes-list" class="space-y-2"></div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
+              <div>
+                <span class="text-xs font-medium text-slate-700 block">運用益・配当への課税（20.315%）</span>
+                <span class="text-[11px] text-slate-500">他タブの設定と連動（物価上昇率: <span id="pf-inf-label">2.0</span>%）</span>
+              </div>
+              <button
+                id="pf-tax-toggle"
+                type="button"
+                role="switch"
+                aria-checked="false"
+                class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-200 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <span
+                  id="pf-tax-toggle-knob"
+                  class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 translate-x-0"
+                ></span>
+              </button>
+            </div>
+            <div id="pf-nisa-box" class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="pf-nisa-remaining" class="text-[11px] font-semibold text-emerald-900">NISA 残り非課税投資可能額</label>
+                <span class="text-[10px] text-emerald-700 font-medium">生涯上限 1,800万円</span>
+              </div>
+              <div class="relative">
+                <input
+                  id="pf-nisa-remaining"
+                  type="text"
+                  inputmode="numeric"
+                  value="18,000,000"
+                  class="w-full pr-8 pl-2.5 py-1.5 text-sm font-semibold text-right text-slate-800 bg-white border border-emerald-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 tabular-nums"
+                />
+                <span class="absolute right-2.5 top-1.5 text-xs text-slate-500">円</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <p id="pf-nisa-status" class="text-[10px] text-emerald-700 leading-snug">枠内は非課税・超過分は課税口座で試算</p>
+                <p id="pf-nisa-ref" class="text-[11px] text-slate-500 tabular-nums shrink-0">参考: 1,800万円</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Withdrawals Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold text-slate-800">取り崩し設定</h2>
+                <p class="text-[11px] text-slate-500">〇歳から（毎月 / 毎年 / 一括）・（円 / %）を追加可能</p>
+                <p class="text-[10px] text-blue-700 font-medium mt-0.5">取り崩し順: インデックス → 配当金 → 現預金（→ 個別株）</p>
+              </div>
+              <button
+                id="pf-add-withdrawal-btn"
+                type="button"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm"
+              >
+                + 追加
+              </button>
+            </div>
+            <div id="pf-withdrawals-list" class="space-y-2.5"></div>
+          </div>
+        </section>
+
+        <!-- Right: Portfolio Results, Inspect Age & Chart -->
+        <section class="lg:col-span-7 space-y-5">
+          <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-6 shadow-md">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-medium text-slate-300" id="pf-result-subtitle">
+                30歳から65歳まで運用・100歳まで取り崩し試算
+              </span>
+              <span class="text-xs px-2.5 py-0.5 rounded-full bg-white/10 text-blue-200 font-medium tabular-nums" id="pf-target-status-badge">
+                65歳で目標まで あと18,130,000円
+              </span>
+            </div>
+
+            <div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+              <div>
+                <p class="text-xs text-slate-300"><span id="pf-target-age-label">65歳</span>時点の資産（名目）</p>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span class="text-xl sm:text-2xl font-bold tracking-tight text-white tabular-nums" id="pf-final-nominal">
+                    23,740,000円
+                  </span>
+                </div>
+              </div>
+              <div>
+                <p class="text-xs text-slate-300">現在価値ベース（実質）</p>
+                <p class="text-lg sm:text-xl font-bold text-emerald-300 mt-0.5 tabular-nums" id="pf-final-real">
+                  11,870,000円
+                </p>
+              </div>
+              <div class="bg-white/10 rounded-xl p-3 border border-white/10">
+                <p class="text-[11px] text-slate-300">資産の枯渇試算</p>
+                <p class="text-sm sm:text-base font-bold text-amber-300 mt-0.5 tabular-nums" id="pf-depletion-text">
+                  100歳まで枯渇なし
+                </p>
+                <p class="text-[11px] text-slate-300 tabular-nums" id="pf-max-age-balance">
+                  100歳時点残高: —
+                </p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5 pt-5 border-t border-white/10">
+              <div class="bg-white/5 rounded-xl p-3">
+                <p class="text-[11px] text-indigo-200">個別株の将来額</p>
+                <p class="text-sm sm:text-base font-bold text-white mt-0.5 tabular-nums" id="pf-stock-fv">5,000,000円</p>
+                <p class="text-[11px] text-slate-400 tabular-nums" id="pf-stock-div">年配 175,000円</p>
+                <p class="text-[10px] text-slate-400 tabular-nums mt-0.5" id="pf-stock-ref"></p>
+              </div>
+              <div class="bg-white/5 rounded-xl p-3">
+                <p class="text-[11px] text-blue-200">インデックスの将来額</p>
+                <p class="text-sm sm:text-base font-bold text-white mt-0.5 tabular-nums" id="pf-index-fv">13,790,000円</p>
+                <p class="text-[11px] text-slate-400 tabular-nums" id="pf-index-desc">年率5.0%運用</p>
+              </div>
+              <div class="bg-white/5 rounded-xl p-3">
+                <p class="text-[11px] text-amber-200">現預金の将来額</p>
+                <p class="text-sm sm:text-base font-bold text-white mt-0.5 tabular-nums" id="pf-cash-fv">1,000,000円</p>
+                <p class="text-[11px] text-slate-400 tabular-nums" id="pf-cash-real">実質価値 500,000円</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Age Snapshot Inspector Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-sm font-semibold text-slate-800">指定年齢の資産内訳を確認</h2>
+                <p class="text-xs text-slate-500">入力した年齢時点の資産額を資産別に表示します</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input
+                  id="pf-inspect-age"
+                  type="number"
+                  min="18"
+                  max="110"
+                  value="65"
+                  class="w-20 text-right font-bold text-base text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
+                />
+                <span class="text-xs font-medium text-slate-600">歳時点</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                <p class="text-[11px] text-slate-500">評価資産合計</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums" id="pf-insp-total">—</p>
+                <p class="text-[10px] text-emerald-700 tabular-nums mt-0.5" id="pf-insp-real">実質 —</p>
+              </div>
+              <div class="p-3 rounded-xl bg-indigo-50/50 border border-indigo-100">
+                <p class="text-[11px] text-indigo-700 font-medium">個別株（算入分）</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums" id="pf-insp-stock">—</p>
+                <p class="text-[10px] text-slate-500 tabular-nums mt-0.5" id="pf-insp-stock-sub">—</p>
+              </div>
+              <div class="p-3 rounded-xl bg-blue-50/50 border border-blue-100">
+                <p class="text-[11px] text-blue-700 font-medium">インデックス</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums" id="pf-insp-index">—</p>
+                <p class="text-[10px] text-slate-500 tabular-nums mt-0.5" id="pf-insp-index-sub">運用資産</p>
+              </div>
+              <div class="p-3 rounded-xl bg-amber-50/50 border border-amber-100">
+                <p class="text-[11px] text-amber-700 font-medium">現預金</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums" id="pf-insp-cash">—</p>
+                <p class="text-[10px] text-slate-500 tabular-nums mt-0.5" id="pf-insp-cash-sub">利回り0%</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+              <div class="p-3 rounded-xl bg-rose-50/50 border border-rose-100">
+                <p class="text-[11px] text-rose-700 font-medium">その年に取り崩す金額</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums" id="pf-insp-year-w">—</p>
+                <p class="text-[10px] text-slate-500 tabular-nums mt-0.5" id="pf-insp-year-w-ref">参考: 0円</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                <p class="text-[11px] text-slate-600 font-medium">これまでの取り崩し実績（累計）</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5 tabular-nums" id="pf-insp-cum-w">—</p>
+                <p class="text-[10px] text-slate-500 tabular-nums mt-0.5" id="pf-insp-cum-w-ref">参考: 0円</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Portfolio Chart Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+            <div class="mb-4">
+              <h2 class="text-sm font-semibold text-slate-800">資産クラス別の将来推移</h2>
+              <p class="text-xs text-slate-500">個別株・インデックス・現預金（名目積み上げ）と実質価値合計の推移</p>
+            </div>
+            <div class="relative h-72">
+              <canvas id="pf-chart"></canvas>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guided Q&A Auto-Fill Wizard Modal -->
+  <div id="wizard-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <div>
+          <span id="wizard-step-badge" class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 mb-1">ステップ 1 / 3</span>
+          <h2 id="wizard-title" class="text-base font-bold text-slate-900">かんたん質問ガイド（自動入力）</h2>
+        </div>
+        <button id="wizard-close-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition" aria-label="閉じる">✕</button>
+      </div>
+      <!-- Progress Bar -->
+      <div class="h-1.5 w-full bg-slate-100">
+        <div id="wizard-progress-bar" class="h-full bg-indigo-600 transition-all duration-300" style="width: 33%"></div>
+      </div>
+      <!-- Modal Body -->
+      <div id="wizard-body" class="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1"></div>
+      <!-- Modal Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+        <button id="wizard-prev-btn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition">
+          戻る
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="wizard-next-btn" type="button" class="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-sm">
+            次へ
+          </button>
+          <button id="wizard-apply-btn" type="button" class="hidden px-5 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-sm">
+            この内容で自動入力する
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      currentAge: 30,
+      retireAge: 65,
+      inflationRate: 2.0,
+      returnRate: 5.0,
+      targetPVYen: 30000000,
+      applyTax: false,
+      nisaRemainingYen: 18000000,
+      activeTab: 'reverse',
+      tsuMonthlyYen: 30000,
+      tsuEndAge: 65,
+      contribChanges: [],
+      nextContribChangeId: 1,
+      pfStockYen: 1500000,
+      pfStockSplitEnabled: false,
+      pfStockNisaYen: 1500000,
+      pfStockTaxableYen: 0,
+      pfStockYield: 3.5,
+      pfStockGrowth: 0.0,
+      pfStockAddEnabled: false,
+      pfStockAddYen: 0,
+      pfStockAddYears: 10,
+      pfIncludeStock: true,
+      pfIncludeDiv: true,
+      pfIndexYen: 2500000,
+      pfIndexReturn: 5.0,
+      pfCashYen: 1000000,
+      pfEndAge: 65,
+      pfSimMaxAge: 100,
+      pfInspectAge: 65,
+      pfMonthlyIndexYen: 30000,
+      pfStockReinvest: true,
+      pfReinvestStopMode: 'always',
+      pfReinvestStopAge: 65,
+      pfReinvestStopYen: 30000000,
+      pfWithdrawals: [
+        { id: 1, age: 65, mode: 'monthly', unit: 'yen', amount: 150000, minEnabled: false, minYen: 0, minPeriod: 'monthly' },
+      ],
+      nextWithdrawalId: 2,
+    };
+
+    const TAX_RATE = 0.20315;
+    let growthChart = null;
+    let tsuChart = null;
+    let pfChart = null;
+
+    const els = {
+      currentAgeInput: document.getElementById('current-age-input'),
+      currentAgeSlider: document.getElementById('current-age-slider'),
+      retireAgeInput: document.getElementById('retire-age-input'),
+      inflationInput: document.getElementById('inflation-input'),
+      returnInput: document.getElementById('return-input'),
+      targetPvInput: document.getElementById('target-pv-input'),
+      taxToggle: document.getElementById('tax-toggle'),
+      taxToggleKnob: document.getElementById('tax-toggle-knob'),
+      resetBtn: document.getElementById('reset-btn'),
+      retirePresets: document.querySelectorAll('.retire-preset'),
+      headerTargetText: document.getElementById('header-target-text'),
+      resultSubtitle: document.getElementById('result-subtitle'),
+      realReturnBadge: document.getElementById('real-return-badge'),
+      neededNowExact: document.getElementById('needed-now-exact'),
+      ageWarning: document.getElementById('age-warning'),
+      futureNominalVal: document.getElementById('future-nominal-val'),
+      futureNominalDesc: document.getElementById('future-nominal-desc'),
+      cashNeededVal: document.getElementById('cash-needed-val'),
+      monthlyPmtVal: document.getElementById('monthly-pmt-val'),
+      tableConditionLabel: document.getElementById('table-condition-label'),
+      ageTableBody: document.getElementById('age-table-body'),
+      tabReverse: document.getElementById('tab-reverse'),
+      tabTsumitate: document.getElementById('tab-tsumitate'),
+      tabPortfolio: document.getElementById('tab-portfolio'),
+      viewReverse: document.getElementById('view-reverse'),
+      viewTsumitate: document.getElementById('view-tsumitate'),
+      viewPortfolio: document.getElementById('view-portfolio'),
+      tsuMonthlyInput: document.getElementById('tsu-monthly-input'),
+      tsuMonthlySlider: document.getElementById('tsu-monthly-slider'),
+      tsuStartAge: document.getElementById('tsu-start-age'),
+      tsuEndAge: document.getElementById('tsu-end-age'),
+      tsuInflationInput: document.getElementById('tsu-inflation-input'),
+      tsuReturnInput: document.getElementById('tsu-return-input'),
+      tsuTaxToggle: document.getElementById('tsu-tax-toggle'),
+      tsuTaxToggleKnob: document.getElementById('tsu-tax-toggle-knob'),
+      tsuMonthlyPresets: document.querySelectorAll('.tsu-monthly-preset'),
+      tsuEndPresets: document.querySelectorAll('.tsu-end-preset'),
+      tsuResultSubtitle: document.getElementById('tsu-result-subtitle'),
+      tsuMultipleBadge: document.getElementById('tsu-multiple-badge'),
+      tsuFinalExact: document.getElementById('tsu-final-exact'),
+      tsuAgeWarning: document.getElementById('tsu-age-warning'),
+      tsuRealVal: document.getElementById('tsu-real-val'),
+      tsuRealDesc: document.getElementById('tsu-real-desc'),
+      tsuPrincipalVal: document.getElementById('tsu-principal-val'),
+      tsuPrincipalDesc: document.getElementById('tsu-principal-desc'),
+      tsuGainVal: document.getElementById('tsu-gain-val'),
+      tsuGainDesc: document.getElementById('tsu-gain-desc'),
+      tsuAddContribBtn: document.getElementById('tsu-add-contrib-btn'),
+      tsuContribChangesList: document.getElementById('tsu-contrib-changes-list'),
+      pfAddContribBtn: document.getElementById('pf-add-contrib-btn'),
+      pfContribChangesList: document.getElementById('pf-contrib-changes-list'),
+      pfStockAmount: document.getElementById('pf-stock-amount'),
+      pfStockSplitToggle: document.getElementById('pf-stock-split-toggle'),
+      pfStockSplitKnob: document.getElementById('pf-stock-split-knob'),
+      pfStockSplitBox: document.getElementById('pf-stock-split-box'),
+      pfStockNisa: document.getElementById('pf-stock-nisa'),
+      pfStockNisaRef: document.getElementById('pf-stock-nisa-ref'),
+      pfStockTaxable: document.getElementById('pf-stock-taxable'),
+      pfStockTaxableRef: document.getElementById('pf-stock-taxable-ref'),
+      tsuNisaBox: document.getElementById('tsu-nisa-box'),
+      tsuNisaRemaining: document.getElementById('tsu-nisa-remaining'),
+      tsuNisaRef: document.getElementById('tsu-nisa-ref'),
+      tsuNisaStatus: document.getElementById('tsu-nisa-status'),
+      pfNisaBox: document.getElementById('pf-nisa-box'),
+      pfNisaRemaining: document.getElementById('pf-nisa-remaining'),
+      pfNisaRef: document.getElementById('pf-nisa-ref'),
+      pfNisaStatus: document.getElementById('pf-nisa-status'),
+      pfStockYield: document.getElementById('pf-stock-yield'),
+      pfStockGrowth: document.getElementById('pf-stock-growth'),
+      pfStockAddToggle: document.getElementById('pf-stock-add-toggle'),
+      pfStockAddKnob: document.getElementById('pf-stock-add-knob'),
+      pfStockAddBox: document.getElementById('pf-stock-add-box'),
+      pfStockAddAmount: document.getElementById('pf-stock-add-amount'),
+      pfStockAddYears: document.getElementById('pf-stock-add-years'),
+      pfStockAddRef: document.getElementById('pf-stock-add-ref'),
+      pfStockReinvestToggle: document.getElementById('pf-stock-reinvest-toggle'),
+      pfStockReinvestKnob: document.getElementById('pf-stock-reinvest-knob'),
+      pfReinvestStopBox: document.getElementById('pf-reinvest-stop-box'),
+      pfReinvestStopMode: document.getElementById('pf-reinvest-stop-mode'),
+      pfReinvestStopAgeRow: document.getElementById('pf-reinvest-stop-age-row'),
+      pfReinvestStopAge: document.getElementById('pf-reinvest-stop-age'),
+      pfReinvestStopAssetRow: document.getElementById('pf-reinvest-stop-asset-row'),
+      pfReinvestStopYen: document.getElementById('pf-reinvest-stop-yen'),
+      pfReinvestStopYenRef: document.getElementById('pf-reinvest-stop-yen-ref'),
+      pfIncludeStockToggle: document.getElementById('pf-include-stock-toggle'),
+      pfIncludeStockKnob: document.getElementById('pf-include-stock-knob'),
+      pfIncludeDivToggle: document.getElementById('pf-include-div-toggle'),
+      pfIncludeDivKnob: document.getElementById('pf-include-div-knob'),
+      pfIndexAmount: document.getElementById('pf-index-amount'),
+      pfIndexReturn: document.getElementById('pf-index-return'),
+      pfCashAmount: document.getElementById('pf-cash-amount'),
+      pfStartAge: document.getElementById('pf-start-age'),
+      pfEndAge: document.getElementById('pf-end-age'),
+      pfSimMaxAge: document.getElementById('pf-sim-max-age'),
+      pfMonthlyIndex: document.getElementById('pf-monthly-index'),
+      pfTaxToggle: document.getElementById('pf-tax-toggle'),
+      pfTaxToggleKnob: document.getElementById('pf-tax-toggle-knob'),
+      pfInfLabel: document.getElementById('pf-inf-label'),
+      pfAddWithdrawalBtn: document.getElementById('pf-add-withdrawal-btn'),
+      pfWithdrawalsList: document.getElementById('pf-withdrawals-list'),
+      pfCurrentTotalBadge: document.getElementById('pf-current-total-badge'),
+      pfResultSubtitle: document.getElementById('pf-result-subtitle'),
+      pfTargetStatusBadge: document.getElementById('pf-target-status-badge'),
+      pfTargetAgeLabel: document.getElementById('pf-target-age-label'),
+      pfFinalNominal: document.getElementById('pf-final-nominal'),
+      pfFinalReal: document.getElementById('pf-final-real'),
+      pfDepletionText: document.getElementById('pf-depletion-text'),
+      pfMaxAgeBalance: document.getElementById('pf-max-age-balance'),
+      pfStockFv: document.getElementById('pf-stock-fv'),
+      pfStockDiv: document.getElementById('pf-stock-div'),
+      pfStockRef: document.getElementById('pf-stock-ref'),
+      pfIndexFv: document.getElementById('pf-index-fv'),
+      pfIndexDesc: document.getElementById('pf-index-desc'),
+      pfCashFv: document.getElementById('pf-cash-fv'),
+      pfCashReal: document.getElementById('pf-cash-real'),
+      pfInspectAge: document.getElementById('pf-inspect-age'),
+      pfInspTotal: document.getElementById('pf-insp-total'),
+      pfInspReal: document.getElementById('pf-insp-real'),
+      pfInspStock: document.getElementById('pf-insp-stock'),
+      pfInspStockSub: document.getElementById('pf-insp-stock-sub'),
+      pfInspIndex: document.getElementById('pf-insp-index'),
+      pfInspIndexSub: document.getElementById('pf-insp-index-sub'),
+      pfInspCash: document.getElementById('pf-insp-cash'),
+      pfInspCashSub: document.getElementById('pf-insp-cash-sub'),
+      pfInspYearW: document.getElementById('pf-insp-year-w'),
+      pfInspYearWRef: document.getElementById('pf-insp-year-w-ref'),
+      pfInspCumW: document.getElementById('pf-insp-cum-w'),
+      pfInspCumWRef: document.getElementById('pf-insp-cum-w-ref'),
+      targetPvRef: document.getElementById('target-pv-ref'),
+      tsuMonthlyRef: document.getElementById('tsu-monthly-ref'),
+      pfStockRefInput: document.getElementById('pf-stock-ref-input'),
+      pfIndexRefInput: document.getElementById('pf-index-ref-input'),
+      pfCashRefInput: document.getElementById('pf-cash-ref-input'),
+      pfMonthlyIndexRef: document.getElementById('pf-monthly-index-ref'),
+    };
+
+    function clampNumber(val, min, max, fallback) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(max, Math.max(min, n));
+    }
+
+    function formatYen(yen) {
+      if (!Number.isFinite(yen)) return '—';
+      return Math.round(yen).toLocaleString('ja-JP') + '円';
+    }
+
+    function formatRefJapaneseYen(yen) {
+      if (!Number.isFinite(yen) || yen < 0) return '—';
+      const v = Math.round(yen);
+      if (v === 0) return '0円';
+      const oku = Math.floor(v / 100000000);
+      const man = Math.floor((v % 100000000) / 10000);
+      const underMan = v % 10000;
+      const sen = Math.floor(underMan / 1000);
+      const rem = underMan % 1000;
+      let out = '';
+      if (oku > 0) out += oku.toLocaleString('ja-JP') + '億';
+      if (man > 0) out += man.toLocaleString('ja-JP') + '万';
+      if (rem === 0) {
+        if (sen > 0) out += sen + '千';
+      } else {
+        out += underMan.toLocaleString('ja-JP');
+      }
+      return out + '円';
+    }
+
+    function parseCommaDigits(raw) {
+      const normalized = String(raw)
+        .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+        .replace(/[^0-9]/g, '');
+      return normalized;
+    }
+
+    function formatInputWithCommas(inputEl) {
+      const raw = inputEl.value;
+      const selStart = inputEl.selectionStart || 0;
+      const digitsBeforeCursor = parseCommaDigits(raw.slice(0, selStart)).length;
+      const digits = parseCommaDigits(raw);
+      if (digits === '') {
+        inputEl.value = '';
+        return null;
+      }
+      const num = Number(digits);
+      const formatted = num.toLocaleString('ja-JP');
+      inputEl.value = formatted;
+
+      let seen = 0;
+      let nextPos = formatted.length;
+      for (let i = 0; i < formatted.length; i++) {
+        if (/[0-9]/.test(formatted[i])) seen++;
+        if (seen === digitsBeforeCursor) {
+          nextPos = i + 1;
+          break;
+        }
+      }
+      if (digitsBeforeCursor === 0) nextPos = 0;
+      try {
+        inputEl.setSelectionRange(nextPos, nextPos);
+      } catch (e) {}
+      return num;
+    }
+
+    function getMonthlyContribAtAge(age) {
+      let amount = state.tsuMonthlyYen;
+      const applicable = state.contribChanges
+        .filter((c) => c.age <= age)
+        .sort((a, b) => (a.age - b.age) || (a.id - b.id));
+      if (applicable.length > 0) {
+        amount = applicable[applicable.length - 1].amount;
+      }
+      return amount;
+    }
+
+    function renderContribChangesListInto(containerEl, skipOtherContainer = null) {
+      if (!containerEl) return;
+      if (state.contribChanges.length === 0) {
+        containerEl.innerHTML = '<p class="text-[11px] text-slate-400 py-2 text-center bg-slate-50 rounded-lg border border-dashed border-slate-200">途中変更はありません（「+ 追加」から設定できます）</p>';
+        return;
+      }
+
+      containerEl.innerHTML = state.contribChanges
+        .map((c) => `
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1" data-cid="${c.id}">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div class="flex items-center gap-1">
+                <input
+                  type="number"
+                  min="18"
+                  max="90"
+                  value="${c.age}"
+                  class="cc-age w-14 px-2 py-1 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <span class="text-[11px] text-slate-600">歳から毎月</span>
+              </div>
+              <div class="flex items-center gap-1 flex-1 min-w-[125px]">
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  value="${Math.round(c.amount).toLocaleString('ja-JP')}"
+                  class="cc-amount w-full px-2 py-1 text-xs font-semibold text-right text-slate-800 bg-white border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <span class="text-[11px] text-slate-600 shrink-0">円</span>
+              </div>
+              <button
+                type="button"
+                class="cc-remove px-1.5 py-1 text-xs font-medium text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
+                title="削除"
+              >
+                ✕
+              </button>
+            </div>
+            <p class="cc-ref text-[11px] text-slate-500 text-right tabular-nums">参考: ${formatRefJapaneseYen(c.amount)}</p>
+          </div>
+        `)
+        .join('');
+
+      containerEl.querySelectorAll('[data-cid]').forEach((row) => {
+        const id = Number(row.dataset.cid);
+        const item = state.contribChanges.find((x) => x.id === id);
+        if (!item) return;
+
+        const ageInput = row.querySelector('.cc-age');
+        const amountInput = row.querySelector('.cc-amount');
+        const refEl = row.querySelector('.cc-ref');
+        const removeBtn = row.querySelector('.cc-remove');
+
+        ageInput.addEventListener('input', (e) => {
+          if (e.target.value === '') return;
+          item.age = clampNumber(e.target.value, 18, 90, 40);
+          renderContribChangesListInto(skipOtherContainer);
+          renderTsumitate(true);
+          renderPortfolio(true);
+        });
+        ageInput.addEventListener('blur', () => { ageInput.value = item.age; });
+
+        amountInput.addEventListener('input', () => {
+          const num = formatInputWithCommas(amountInput);
+          if (num === null) return;
+          item.amount = clampNumber(num, 0, 10000000, 50000);
+          refEl.textContent = '参考: ' + formatRefJapaneseYen(item.amount);
+          renderContribChangesListInto(skipOtherContainer);
+          renderTsumitate(true);
+          renderPortfolio(true);
+        });
+        amountInput.addEventListener('blur', () => {
+          amountInput.value = Math.round(item.amount).toLocaleString('ja-JP');
+        });
+
+        removeBtn.addEventListener('click', () => {
+          state.contribChanges = state.contribChanges.filter((x) => x.id !== id);
+          renderAll();
+        });
+      });
+    }
+
+    function renderAllContribLists() {
+      renderContribChangesListInto(els.tsuContribChangesList, els.pfContribChangesList);
+      renderContribChangesListInto(els.pfContribChangesList, els.tsuContribChangesList);
+    }
+
+    function calculateForAge(age) {
+      const years = Math.max(0, state.retireAge - age);
+      const i = state.inflationRate / 100;
+      const rawR = state.returnRate / 100;
+      const r = state.applyTax ? rawR * (1 - TAX_RATE) : rawR;
+      const targetPV = state.targetPVYen;
+
+      const futureNominal = targetPV * Math.pow(1 + i, years);
+      const neededNow = years === 0 ? targetPV : targetPV * Math.pow((1 + i) / (1 + r), years);
+      const realReturn = ((1 + r) / (1 + i) - 1) * 100;
+
+      let monthlyPmt = 0;
+      if (years > 0) {
+        const months = years * 12;
+        if (r === 0) {
+          monthlyPmt = futureNominal / months;
+        } else {
+          const rm = Math.pow(1 + r, 1 / 12) - 1;
+          monthlyPmt = (futureNominal * rm) / (Math.pow(1 + rm, months) - 1);
+        }
+      }
+
+      return { years, i, r, targetPV, futureNominal, neededNow, realReturn, monthlyPmt };
+    }
+
+    function updatePresetButtons() {
+      els.retirePresets.forEach((btn) => {
+        const val = Number(btn.dataset.retire);
+        if (val === state.retireAge) {
+          btn.className = 'retire-preset flex-1 py-1.5 text-xs font-medium rounded-lg border border-blue-600 bg-blue-50 text-blue-700 transition';
+        } else {
+          btn.className = 'retire-preset flex-1 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition';
+        }
+      });
+    }
+
+    function updateTaxToggleUI() {
+      els.taxToggle.setAttribute('aria-checked', String(state.applyTax));
+      if (state.applyTax) {
+        els.taxToggle.classList.remove('bg-slate-200');
+        els.taxToggle.classList.add('bg-blue-600');
+        els.taxToggleKnob.classList.remove('translate-x-0');
+        els.taxToggleKnob.classList.add('translate-x-5');
+      } else {
+        els.taxToggle.classList.remove('bg-blue-600');
+        els.taxToggle.classList.add('bg-slate-200');
+        els.taxToggleKnob.classList.remove('translate-x-5');
+        els.taxToggleKnob.classList.add('translate-x-0');
+      }
+    }
+
+    function renderChart(res) {
+      const ctx = document.getElementById('growth-chart').getContext('2d');
+      const labels = [];
+      const nominalSeries = [];
+      const realSeries = [];
+      const cashRealSeries = [];
+
+      const steps = res.years;
+      for (let t = 0; t <= steps; t++) {
+        labels.push((state.currentAge + t) + '歳');
+        const nom = res.neededNow * Math.pow(1 + res.r, t);
+        const real = nom / Math.pow(1 + res.i, t);
+        const cashReal = res.neededNow / Math.pow(1 + res.i, t);
+        nominalSeries.push(Math.round(nom));
+        realSeries.push(Math.round(real));
+        cashRealSeries.push(Math.round(cashReal));
+      }
+
+      if (growthChart) {
+        growthChart.destroy();
+      }
+
+      growthChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: '資産額（名目・運用後）',
+              data: nominalSeries,
+              borderColor: '#2563eb',
+              backgroundColor: 'rgba(37, 99, 235, 0.08)',
+              fill: true,
+              tension: 0.25,
+              borderWidth: 2.5,
+              pointRadius: steps > 20 ? 0 : 3,
+              pointHoverRadius: 5,
+            },
+            {
+              label: '実質価値（今の物価ベース）',
+              data: realSeries,
+              borderColor: '#10b981',
+              backgroundColor: 'transparent',
+              borderDash: [5, 4],
+              tension: 0.25,
+              borderWidth: 2,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+            },
+            {
+              label: '運用しない場合の実質価値',
+              data: cashRealSeries,
+              borderColor: '#f59e0b',
+              backgroundColor: 'transparent',
+              tension: 0.25,
+              borderWidth: 1.75,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, usePointStyle: true, font: { size: 11 } },
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${formatYen(Number(ctx.parsed.y))}`,
+              },
+            },
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {
+                callback: (v) => Number(v).toLocaleString('ja-JP') + '円',
+                font: { size: 10 },
+              },
+              grid: { color: '#f1f5f9' },
+            },
+            x: {
+              ticks: { maxTicksLimit: 8, font: { size: 11 } },
+              grid: { display: false },
+            },
+          },
+        },
+      });
+    }
+
+    function renderTable() {
+      const baseAges = [20, 25, 30, 35, 40, 45, 50, 55, 60];
+      const ages = Array.from(new Set([...baseAges, state.currentAge]))
+        .filter((a) => a <= state.retireAge)
+        .sort((a, b) => a - b);
+
+      els.ageTableBody.innerHTML = ages
+        .map((age) => {
+          const r = calculateForAge(age);
+          const isSelected = age === state.currentAge;
+          const rowClass = isSelected ? 'bg-blue-50/80 font-semibold text-blue-900' : 'text-slate-700 hover:bg-slate-50';
+          return `
+            <tr class="${rowClass} cursor-pointer" data-age="${age}">
+              <td class="py-2 pr-3">${age}歳${isSelected ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-600 text-white ml-1">現在</span>' : ''}</td>
+              <td class="py-2 px-3">${r.years}年</td>
+              <td class="py-2 px-3 text-right">${formatYen(r.neededNow)}</td>
+              <td class="py-2 pl-3 text-right text-slate-500">${formatYen(r.futureNominal)}</td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      els.ageTableBody.querySelectorAll('tr').forEach((tr) => {
+        tr.addEventListener('click', () => {
+          state.currentAge = Number(tr.dataset.age);
+          els.currentAgeInput.value = state.currentAge;
+          els.currentAgeSlider.value = state.currentAge;
+          renderAll();
+        });
+      });
+    }
+
+    function render() {
+      const res = calculateForAge(state.currentAge);
+
+      els.headerTargetText.textContent = formatYen(state.targetPVYen);
+      els.targetPvRef.textContent = '参考: ' + formatRefJapaneseYen(state.targetPVYen);
+      els.resultSubtitle.textContent = `${state.currentAge}歳から${state.retireAge}歳まで（${res.years}年間）運用する場合`;
+      els.realReturnBadge.textContent = `実質利回り 年${res.realReturn.toFixed(2)}%`;
+
+      els.neededNowExact.textContent = formatYen(res.neededNow);
+
+      if (state.currentAge >= state.retireAge) {
+        els.ageWarning.classList.remove('hidden');
+      } else {
+        els.ageWarning.classList.add('hidden');
+      }
+
+      els.futureNominalVal.textContent = formatYen(res.futureNominal);
+      els.futureNominalDesc.textContent = `物価上昇${state.inflationRate.toFixed(1)}%反映後`;
+      els.cashNeededVal.textContent = formatYen(res.futureNominal);
+      els.monthlyPmtVal.textContent = res.years > 0 ? `${formatYen(res.monthlyPmt)}/月` : '—';
+
+      const taxLabel = state.applyTax ? '（税引後）' : '';
+      els.tableConditionLabel.textContent = `${state.retireAge}歳目標 / 物価${state.inflationRate.toFixed(1)}% / 利回り${state.returnRate.toFixed(1)}%${taxLabel}`;
+
+      updatePresetButtons();
+      updateTaxToggleUI();
+      renderChart(res);
+      renderTable();
+    }
+
+    function updateTabUI() {
+      const activeCls = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-slate-900 shadow-sm transition';
+      const inactiveCls = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+
+      els.tabReverse.setAttribute('aria-selected', String(state.activeTab === 'reverse'));
+      els.tabTsumitate.setAttribute('aria-selected', String(state.activeTab === 'tsumitate'));
+      els.tabPortfolio.setAttribute('aria-selected', String(state.activeTab === 'portfolio'));
+
+      els.tabReverse.className = state.activeTab === 'reverse' ? activeCls : inactiveCls;
+      els.tabTsumitate.className = state.activeTab === 'tsumitate' ? activeCls : inactiveCls;
+      els.tabPortfolio.className = state.activeTab === 'portfolio' ? activeCls : inactiveCls;
+
+      els.viewReverse.classList.toggle('hidden', state.activeTab !== 'reverse');
+      els.viewTsumitate.classList.toggle('hidden', state.activeTab !== 'tsumitate');
+      els.viewPortfolio.classList.toggle('hidden', state.activeTab !== 'portfolio');
+    }
+
+    function renderTsumitate(skipContribList = false) {
+      if (!skipContribList) {
+        renderContribChangesListInto(els.tsuContribChangesList, els.pfContribChangesList);
+      }
+      const years = Math.max(0, state.tsuEndAge - state.currentAge);
+      const months = years * 12;
+      const i = state.inflationRate / 100;
+      const rawR = state.returnRate / 100;
+      const rmFree = rawR === 0 ? 0 : Math.pow(1 + rawR, 1 / 12) - 1;
+      const rTaxed = rawR * (1 - TAX_RATE);
+      const rmTaxed = rTaxed === 0 ? 0 : Math.pow(1 + rTaxed, 1 / 12) - 1;
+      const pmt = state.tsuMonthlyYen;
+
+      let principal = 0;
+      let nisaBal = 0;
+      let taxableBal = 0;
+      let nisaLeft = state.applyTax ? 0 : Math.max(0, Math.min(18000000, state.nisaRemainingYen));
+      let nisaOverflowAge = null;
+      let futureNominal = 0;
+      const labels = [state.currentAge + '歳'];
+      const principalSeries = [0];
+      const nominalSeries = [0];
+      const realSeries = [0];
+
+      for (let m = 1; m <= months; m++) {
+        const curAge = state.currentAge + Math.floor((m - 1) / 12);
+        const mPmt = getMonthlyContribAtAge(curAge);
+        principal += mPmt;
+        if (state.applyTax) {
+          taxableBal = (taxableBal + mPmt) * (1 + rmTaxed);
+        } else {
+          const toNisa = Math.min(nisaLeft, mPmt);
+          const toTaxable = mPmt - toNisa;
+          nisaLeft -= toNisa;
+          if (toTaxable > 0 && nisaOverflowAge === null) {
+            nisaOverflowAge = curAge;
+          }
+          nisaBal = (nisaBal + toNisa) * (1 + rmFree);
+          taxableBal = (taxableBal + toTaxable) * (1 + rmTaxed);
+        }
+        futureNominal = nisaBal + taxableBal;
+
+        if (m % 12 === 0) {
+          const yr = m / 12;
+          labels.push((state.currentAge + yr) + '歳');
+          principalSeries.push(Math.round(principal));
+          nominalSeries.push(Math.round(futureNominal));
+          realSeries.push(Math.round(futureNominal / Math.pow(1 + i, yr)));
+        }
+      }
+      const gain = Math.max(0, futureNominal - principal);
+      const realValue = years === 0 ? 0 : futureNominal / Math.pow(1 + i, years);
+      const multiple = principal > 0 ? futureNominal / principal : 0;
+
+      els.tsuMonthlyRef.textContent = '参考: ' + formatRefJapaneseYen(pmt);
+      els.tsuResultSubtitle.textContent = `毎月${formatYen(pmt)}を${state.currentAge}歳から${state.tsuEndAge}歳まで（${years}年間）積立投資`;
+      els.tsuMultipleBadge.textContent = principal > 0 ? `元本の約${multiple.toFixed(2)}倍` : '—';
+      els.tsuFinalExact.textContent = formatYen(futureNominal);
+
+      if (state.tsuEndAge <= state.currentAge) {
+        els.tsuAgeWarning.classList.remove('hidden');
+      } else {
+        els.tsuAgeWarning.classList.add('hidden');
+      }
+
+      els.tsuRealVal.textContent = formatYen(realValue);
+      els.tsuRealDesc.textContent = `物価上昇${state.inflationRate.toFixed(1)}%考慮後`;
+      els.tsuPrincipalVal.textContent = formatYen(principal);
+      els.tsuPrincipalDesc.textContent = state.contribChanges.length > 0
+        ? `途中変更あり（計${months}回）`
+        : `毎月${formatYen(pmt)} × ${months}回`;
+      els.tsuGainVal.textContent = `+${formatYen(gain)}`;
+      els.tsuGainDesc.textContent = state.applyTax ? '税引後利回り適用' : (nisaOverflowAge !== null ? `${nisaOverflowAge}歳〜枠超過分課税` : 'NISA非課税枠内');
+      els.tsuNisaBox.classList.toggle('hidden', state.applyTax);
+      if (document.activeElement !== els.tsuNisaRemaining) {
+        els.tsuNisaRemaining.value = Math.round(state.nisaRemainingYen).toLocaleString('ja-JP');
+      }
+      els.tsuNisaRef.textContent = '参考: ' + formatRefJapaneseYen(state.nisaRemainingYen);
+      els.tsuNisaStatus.textContent = nisaOverflowAge !== null
+        ? `※ ${nisaOverflowAge}歳でNISA枠上限到達（以降は課税口座で試算）`
+        : '枠内は非課税・超過分は課税口座（20.315%）で試算';
+
+      if (document.activeElement !== els.tsuStartAge) {
+        els.tsuStartAge.value = state.currentAge;
+      }
+      if (document.activeElement !== els.tsuEndAge) {
+        els.tsuEndAge.value = state.tsuEndAge;
+      }
+      if (document.activeElement !== els.tsuMonthlyInput) {
+        els.tsuMonthlyInput.value = state.tsuMonthlyYen.toLocaleString('ja-JP');
+      }
+      if (document.activeElement !== els.tsuMonthlySlider) {
+        els.tsuMonthlySlider.value = Math.min(200000, state.tsuMonthlyYen);
+      }
+      if (document.activeElement !== els.tsuInflationInput) {
+        els.tsuInflationInput.value = state.inflationRate.toFixed(1);
+      }
+      if (document.activeElement !== els.tsuReturnInput) {
+        els.tsuReturnInput.value = state.returnRate.toFixed(1);
+      }
+
+      els.tsuTaxToggle.setAttribute('aria-checked', String(state.applyTax));
+      if (state.applyTax) {
+        els.tsuTaxToggle.classList.remove('bg-slate-200');
+        els.tsuTaxToggle.classList.add('bg-blue-600');
+        els.tsuTaxToggleKnob.classList.remove('translate-x-0');
+        els.tsuTaxToggleKnob.classList.add('translate-x-5');
+      } else {
+        els.tsuTaxToggle.classList.remove('bg-blue-600');
+        els.tsuTaxToggle.classList.add('bg-slate-200');
+        els.tsuTaxToggleKnob.classList.remove('translate-x-5');
+        els.tsuTaxToggleKnob.classList.add('translate-x-0');
+      }
+
+      els.tsuMonthlyPresets.forEach((btn) => {
+        const val = Number(btn.dataset.monthly);
+        if (val === state.tsuMonthlyYen) {
+          btn.className = 'tsu-monthly-preset flex-1 py-1.5 text-[11px] font-medium rounded-lg border border-blue-600 bg-blue-50 text-blue-700 transition tabular-nums';
+        } else {
+          btn.className = 'tsu-monthly-preset flex-1 py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums';
+        }
+      });
+
+      els.tsuEndPresets.forEach((btn) => {
+        const val = Number(btn.dataset.tsuEnd);
+        if (val === state.tsuEndAge) {
+          btn.className = 'tsu-end-preset flex-1 py-1.5 text-xs font-medium rounded-lg border border-blue-600 bg-blue-50 text-blue-700 transition';
+        } else {
+          btn.className = 'tsu-end-preset flex-1 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition';
+        }
+      });
+
+      const ctx = document.getElementById('tsu-chart').getContext('2d');
+
+      if (tsuChart) {
+        tsuChart.destroy();
+      }
+
+      tsuChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: '予想資産額（名目）',
+              data: nominalSeries,
+              borderColor: '#2563eb',
+              backgroundColor: 'rgba(37, 99, 235, 0.08)',
+              fill: true,
+              tension: 0.25,
+              borderWidth: 2.5,
+              pointRadius: years > 20 ? 0 : 3,
+              pointHoverRadius: 5,
+            },
+            {
+              label: '実質価値（今の物価ベース）',
+              data: realSeries,
+              borderColor: '#10b981',
+              backgroundColor: 'transparent',
+              borderDash: [5, 4],
+              tension: 0.25,
+              borderWidth: 2,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+            },
+            {
+              label: '積立元本の累計',
+              data: principalSeries,
+              borderColor: '#64748b',
+              backgroundColor: 'transparent',
+              tension: 0,
+              borderWidth: 1.75,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, usePointStyle: true, font: { size: 11 } },
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${formatYen(Number(ctx.parsed.y))}`,
+              },
+            },
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { callback: (v) => Number(v).toLocaleString('ja-JP') + '円', font: { size: 10 } },
+              grid: { color: '#f1f5f9' },
+            },
+            x: {
+              ticks: { maxTicksLimit: 8, font: { size: 11 } },
+              grid: { display: false },
+            },
+          },
+        },
+      });
+    }
+
+    function getWithdrawalRefText(w) {
+      if (w.unit === 'pct') {
+        const minSuffix = (w.minPeriod || 'monthly') === 'yearly' ? '/年' : '/月';
+        const minTxt = (w.minEnabled && (w.minYen || 0) > 0) ? `・最低 ${formatYen(w.minYen)}${minSuffix}（${formatRefJapaneseYen(w.minYen)}）` : '';
+        if (w.mode === 'yearly') {
+          return `年${w.amount}%（毎月目安 約${(w.amount / 12).toFixed(2)}%）${minTxt}`;
+        }
+        return `資産残高の${w.amount}%${minTxt}`;
+      }
+      if (w.mode === 'yearly') {
+        const mYen = w.amount / 12;
+        return `参考: ${formatRefJapaneseYen(w.amount)}/年（毎月目安 約${formatYen(mYen)} / ${formatRefJapaneseYen(mYen)}）`;
+      }
+      return '参考: ' + formatRefJapaneseYen(w.amount);
+    }
+
+    function renderWithdrawalsList() {
+      if (state.pfWithdrawals.length === 0) {
+        els.pfWithdrawalsList.innerHTML = '<p class="text-xs text-slate-400 py-2 text-center bg-slate-50 rounded-lg border border-dashed border-slate-200">取り崩し設定はありません（「+ 追加」から登録できます）</p>';
+        return;
+      }
+
+      els.pfWithdrawalsList.innerHTML = state.pfWithdrawals
+        .map((w) => {
+          const isPct = w.unit === 'pct';
+          const displayVal = isPct ? String(w.amount) : Math.round(w.amount).toLocaleString('ja-JP');
+          const refTxt = getWithdrawalRefText(w);
+          return `
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1" data-wid="${w.id}">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div class="flex items-center gap-1">
+                <input
+                  type="number"
+                  min="18"
+                  max="110"
+                  value="${w.age}"
+                  class="pf-w-age w-14 px-2 py-1 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <span class="text-[11px] text-slate-600">歳から</span>
+              </div>
+              <select class="pf-w-mode px-2 py-1 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="monthly" ${w.mode === 'monthly' ? 'selected' : ''}>毎月</option>
+                <option value="yearly" ${w.mode === 'yearly' ? 'selected' : ''}>毎年</option>
+                <option value="lump" ${w.mode === 'lump' ? 'selected' : ''}>一括</option>
+              </select>
+              <div class="flex items-center gap-1 flex-1 min-w-[130px]">
+                <input
+                  type="text"
+                  inputmode="${isPct ? 'decimal' : 'numeric'}"
+                  value="${displayVal}"
+                  class="pf-w-amount w-full px-2 py-1 text-xs font-semibold text-right text-slate-800 bg-white border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <select class="pf-w-unit px-1.5 py-1 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="yen" ${!isPct ? 'selected' : ''}>円</option>
+                  <option value="pct" ${isPct ? 'selected' : ''}>%</option>
+                </select>
+              </div>
+              <button
+                type="button"
+                class="pf-w-remove px-1.5 py-1 text-xs font-medium text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition"
+                title="削除"
+              >
+                ✕
+              </button>
+            </div>
+            <div class="pf-w-min-row ${isPct ? '' : 'hidden'} flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-medium text-slate-600">最低額を設定</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked="${Boolean(w.minEnabled)}"
+                  class="pf-w-min-toggle relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent ${w.minEnabled ? 'bg-indigo-600' : 'bg-slate-300'} transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <span class="pf-w-min-knob pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow ring-0 transition duration-200 ${w.minEnabled ? 'translate-x-3' : 'translate-x-0'}"></span>
+                </button>
+              </div>
+              <div class="pf-w-min-inputs ${w.minEnabled ? '' : 'hidden'} flex items-center gap-1.5 ml-auto">
+                <select class="pf-w-min-period px-2 py-1 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="monthly" ${(w.minPeriod || 'monthly') === 'monthly' ? 'selected' : ''}>毎月</option>
+                  <option value="yearly" ${w.minPeriod === 'yearly' ? 'selected' : ''}>毎年</option>
+                </select>
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  value="${Math.round(w.minYen || 0).toLocaleString('ja-JP')}"
+                  class="pf-w-min w-32 px-2 py-1 text-xs font-semibold text-right text-slate-800 bg-white border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <span class="text-[11px] text-slate-600">円</span>
+              </div>
+            </div>
+            <p class="pf-w-ref text-[11px] text-slate-500 text-right tabular-nums">${refTxt}</p>
+          </div>
+        `;
+        })
+        .join('');
+
+      els.pfWithdrawalsList.querySelectorAll('[data-wid]').forEach((row) => {
+        const id = Number(row.dataset.wid);
+        const item = state.pfWithdrawals.find((x) => x.id === id);
+        if (!item) return;
+
+        const ageInput = row.querySelector('.pf-w-age');
+        const modeSelect = row.querySelector('.pf-w-mode');
+        const amountInput = row.querySelector('.pf-w-amount');
+        const unitSelect = row.querySelector('.pf-w-unit');
+        const minRow = row.querySelector('.pf-w-min-row');
+        const minToggle = row.querySelector('.pf-w-min-toggle');
+        const minKnob = row.querySelector('.pf-w-min-knob');
+        const minInputs = row.querySelector('.pf-w-min-inputs');
+        const minPeriodSelect = row.querySelector('.pf-w-min-period');
+        const minInput = row.querySelector('.pf-w-min');
+        const refEl = row.querySelector('.pf-w-ref');
+        const removeBtn = row.querySelector('.pf-w-remove');
+
+        ageInput.addEventListener('input', (e) => {
+          if (e.target.value === '') return;
+          item.age = clampNumber(e.target.value, 18, 110, 65);
+          renderPortfolio(true);
+        });
+        ageInput.addEventListener('blur', () => { ageInput.value = item.age; });
+
+        modeSelect.addEventListener('change', (e) => {
+          const val = e.target.value;
+          item.mode = (val === 'lump' || val === 'yearly') ? val : 'monthly';
+          refEl.textContent = getWithdrawalRefText(item);
+          renderPortfolio(true);
+        });
+
+        unitSelect.addEventListener('change', (e) => {
+          const nextUnit = e.target.value === 'pct' ? 'pct' : 'yen';
+          if (nextUnit !== item.unit) {
+            item.unit = nextUnit;
+            if (nextUnit === 'pct') {
+              item.amount = item.amount > 100 ? 4 : item.amount;
+              amountInput.setAttribute('inputmode', 'decimal');
+              amountInput.value = String(item.amount);
+              minRow.classList.remove('hidden');
+              refEl.textContent = getWithdrawalRefText(item);
+            } else {
+              item.amount = item.amount <= 100 ? 100000 : item.amount;
+              amountInput.setAttribute('inputmode', 'numeric');
+              amountInput.value = Math.round(item.amount).toLocaleString('ja-JP');
+              minRow.classList.add('hidden');
+              refEl.textContent = getWithdrawalRefText(item);
+            }
+            renderPortfolio(true);
+          }
+        });
+
+        amountInput.addEventListener('input', (e) => {
+          if (item.unit === 'pct') {
+            if (e.target.value === '' || e.target.value.endsWith('.')) return;
+            item.amount = clampNumber(e.target.value, 0, 100, 4);
+            refEl.textContent = getWithdrawalRefText(item);
+            renderPortfolio(true);
+          } else {
+            const num = formatInputWithCommas(amountInput);
+            if (num === null) return;
+            item.amount = clampNumber(num, 0, 1000000000, 100000);
+            refEl.textContent = getWithdrawalRefText(item);
+            renderPortfolio(true);
+          }
+        });
+        amountInput.addEventListener('blur', () => {
+          if (item.unit === 'pct') {
+            amountInput.value = String(item.amount);
+          } else {
+            amountInput.value = Math.round(item.amount).toLocaleString('ja-JP');
+          }
+        });
+
+        minInput.addEventListener('input', () => {
+          const num = formatInputWithCommas(minInput);
+          if (num === null) return;
+          item.minYen = clampNumber(num, 0, 1000000000, 0);
+          refEl.textContent = getWithdrawalRefText(item);
+          renderPortfolio(true);
+        });
+        minInput.addEventListener('blur', () => {
+          minInput.value = Math.round(item.minYen || 0).toLocaleString('ja-JP');
+        });
+
+        minToggle.addEventListener('click', () => {
+          item.minEnabled = !item.minEnabled;
+          minToggle.setAttribute('aria-checked', String(item.minEnabled));
+          minToggle.classList.toggle('bg-indigo-600', item.minEnabled);
+          minToggle.classList.toggle('bg-slate-300', !item.minEnabled);
+          minKnob.classList.toggle('translate-x-3', item.minEnabled);
+          minKnob.classList.toggle('translate-x-0', !item.minEnabled);
+          minInputs.classList.toggle('hidden', !item.minEnabled);
+          refEl.textContent = getWithdrawalRefText(item);
+          renderPortfolio(true);
+        });
+
+        minPeriodSelect.addEventListener('change', (e) => {
+          item.minPeriod = e.target.value === 'yearly' ? 'yearly' : 'monthly';
+          refEl.textContent = getWithdrawalRefText(item);
+          renderPortfolio(true);
+        });
+
+        removeBtn.addEventListener('click', () => {
+          state.pfWithdrawals = state.pfWithdrawals.filter((x) => x.id !== id);
+          renderPortfolio(false);
+        });
+      });
+    }
+
+    function renderPortfolio(skipListRender = false) {
+      if (!skipListRender) {
+        renderWithdrawalsList();
+        renderContribChangesListInto(els.pfContribChangesList, els.tsuContribChangesList);
+      }
+
+      const startAge = state.currentAge;
+      const endAge = Math.max(startAge, state.pfEndAge);
+      const simMaxAge = Math.max(endAge, state.pfSimMaxAge);
+      const totalYears = simMaxAge - startAge;
+      const totalMonths = totalYears * 12;
+      const targetYearOffset = endAge - startAge;
+
+      const i = state.inflationRate / 100;
+      const taxMul = 1 - TAX_RATE;
+
+      const dStockFree = state.pfStockYield / 100;
+      const dStockTaxed = dStockFree * taxMul;
+      const gStockFree = state.pfStockGrowth / 100;
+      const gStockTaxed = state.pfStockGrowth > 0 ? gStockFree * taxMul : gStockFree;
+      const rIndexFree = state.pfIndexReturn / 100;
+      const rIndexTaxed = rIndexFree * taxMul;
+
+      const rmIndexFree = rIndexFree === 0 ? 0 : Math.pow(1 + rIndexFree, 1 / 12) - 1;
+      const rmIndexTaxed = rIndexTaxed === 0 ? 0 : Math.pow(1 + rIndexTaxed, 1 / 12) - 1;
+      const gmStockFree = Math.pow(1 + gStockFree, 1 / 12) - 1;
+      const gmStockTaxed = Math.pow(1 + gStockTaxed, 1 / 12) - 1;
+
+      let cashBal = state.pfCashYen;
+      let indexNisaBal = state.applyTax ? 0 : state.pfIndexYen;
+      let indexTaxableBal = state.applyTax ? state.pfIndexYen : 0;
+      let indexBal = indexNisaBal + indexTaxableBal;
+
+      let stockNisaBal = 0;
+      let stockTaxableBal = 0;
+      if (state.pfStockSplitEnabled) {
+        stockNisaBal = state.pfStockNisaYen;
+        stockTaxableBal = state.pfStockTaxableYen;
+      } else if (state.applyTax) {
+        stockTaxableBal = state.pfStockYen;
+      } else {
+        stockNisaBal = state.pfStockYen;
+      }
+      let stockPriceBal = stockNisaBal + stockTaxableBal;
+      let stockDivBal = 0;
+      let nisaLeft = state.applyTax ? 0 : Math.max(0, Math.min(18000000, state.nisaRemainingYen));
+      let nisaOverflowAge = null;
+
+      const pTotal = (state.pfIncludeStock ? stockPriceBal : 0) + indexBal + cashBal;
+      const pmt = state.pfMonthlyIndexYen;
+
+      function getCountedStock() {
+        return (state.pfIncludeStock ? stockPriceBal : 0) + (state.pfIncludeDiv ? stockDivBal : 0);
+      }
+
+      function getCountedTotal() {
+        return cashBal + indexBal + getCountedStock();
+      }
+
+      function calcWithdrawalYen(w) {
+        if (w.unit === 'pct') {
+          const pctYen = getCountedTotal() * (w.amount / 100);
+          if (!w.minEnabled || (w.minYen || 0) <= 0) return pctYen;
+          let floorYen = w.minYen || 0;
+          const minP = w.minPeriod || 'monthly';
+          if (w.mode === 'monthly' && minP === 'yearly') {
+            floorYen = floorYen / 12;
+          } else if (w.mode === 'yearly' && minP === 'monthly') {
+            floorYen = floorYen * 12;
+          }
+          return Math.max(pctYen, floorYen);
+        }
+        return w.amount;
+      }
+
+      // Sequential withdrawal order: Index (Taxable->NISA) -> Dividends (if included) -> Cash -> Stock Price (Taxable->NISA, if included)
+      function applyWithdrawal(amountYen) {
+        if (amountYen <= 0) return 0;
+        let rem = amountYen;
+
+        const takeIdxTax = Math.min(indexTaxableBal, rem);
+        indexTaxableBal -= takeIdxTax;
+        rem -= takeIdxTax;
+        if (rem > 0) {
+          const takeIdxNisa = Math.min(indexNisaBal, rem);
+          indexNisaBal -= takeIdxNisa;
+          rem -= takeIdxNisa;
+        }
+        indexBal = indexNisaBal + indexTaxableBal;
+
+        if (rem > 0 && state.pfIncludeDiv) {
+          const takeDiv = Math.min(stockDivBal, rem);
+          stockDivBal -= takeDiv;
+          rem -= takeDiv;
+        }
+
+        if (rem > 0) {
+          const takeCash = Math.min(cashBal, rem);
+          cashBal -= takeCash;
+          rem -= takeCash;
+        }
+
+        if (rem > 0 && state.pfIncludeStock) {
+          const takeStkTax = Math.min(stockTaxableBal, rem);
+          stockTaxableBal -= takeStkTax;
+          rem -= takeStkTax;
+          if (rem > 0) {
+            const takeStkNisa = Math.min(stockNisaBal, rem);
+            stockNisaBal -= takeStkNisa;
+            rem -= takeStkNisa;
+          }
+          stockPriceBal = stockNisaBal + stockTaxableBal;
+        }
+        return rem; // shortfall if > 0
+      }
+
+      const labels = [startAge + '歳'];
+      const cashSeries = [Math.round(cashBal)];
+      const stockSeries = [Math.round(getCountedStock())];
+      const indexSeries = [Math.round(indexBal)];
+      const realSeries = [Math.round(getCountedTotal())];
+
+      const snapshotsByAge = {};
+      snapshotsByAge[startAge] = {
+        total: getCountedTotal(),
+        real: getCountedTotal(),
+        stockCounted: getCountedStock(),
+        stockPrice: stockPriceBal,
+        stockDiv: stockDivBal,
+        index: indexBal,
+        cash: cashBal,
+      };
+
+      let totalWithdrawnYen = 0;
+      const yearWithdrawnByAge = {};
+      const cumWithdrawnByAge = {};
+      let depletionMonths = null;
+      let reinvestActive = state.pfStockReinvest;
+      let reinvestStoppedAge = null;
+
+      // Apply lump-sum withdrawals scheduled right at startAge
+      for (const w of state.pfWithdrawals) {
+        if (w.mode === 'lump' && w.age === startAge && (w.amount > 0 || (w.unit === 'pct' && w.minEnabled && (w.minYen || 0) > 0))) {
+          const wYen = calcWithdrawalYen(w);
+          const sf = applyWithdrawal(wYen);
+          const actualW = wYen - sf;
+          totalWithdrawnYen += actualW;
+          yearWithdrawnByAge[startAge] = (yearWithdrawnByAge[startAge] || 0) + actualW;
+          if (depletionMonths === null && (sf > 1 || getCountedTotal() <= 1)) {
+            depletionMonths = 0;
+          }
+        }
+      }
+      cumWithdrawnByAge[startAge] = totalWithdrawnYen;
+
+      // Refresh initial snapshot after startAge lump withdrawals
+      snapshotsByAge[startAge] = {
+        total: getCountedTotal(),
+        real: getCountedTotal(),
+        stockCounted: getCountedStock(),
+        stockPrice: stockPriceBal,
+        stockDiv: stockDivBal,
+        index: indexBal,
+        cash: cashBal,
+      };
+      cashSeries[0] = Math.round(cashBal);
+      stockSeries[0] = Math.round(getCountedStock());
+      indexSeries[0] = Math.round(indexBal);
+      realSeries[0] = Math.round(getCountedTotal());
+
+      for (let m = 1; m <= totalMonths; m++) {
+        const ageFloatBefore = startAge + (m - 1) / 12;
+        const currentYearAge = startAge + Math.floor((m - 1) / 12);
+        const isFirstMonthOfYear = (m - 1) % 12 === 0;
+        const isEndOfYear = m % 12 === 0;
+        const reachedAge = startAge + Math.floor(m / 12);
+
+        // 1. Monthly contribution & investment growth
+        if (ageFloatBefore < endAge) {
+          const mContrib = getMonthlyContribAtAge(currentYearAge);
+          if (state.applyTax) {
+            indexTaxableBal += mContrib;
+          } else {
+            const toNisa = Math.min(nisaLeft, mContrib);
+            nisaLeft -= toNisa;
+            if (mContrib - toNisa > 0 && nisaOverflowAge === null) nisaOverflowAge = currentYearAge;
+            indexNisaBal += toNisa;
+            indexTaxableBal += (mContrib - toNisa);
+          }
+        }
+        if (state.pfStockAddEnabled && Math.floor((m - 1) / 12) < state.pfStockAddYears && state.pfStockAddYen > 0) {
+          const addS = state.pfStockAddYen / 12;
+          if (state.applyTax) {
+            stockTaxableBal += addS;
+          } else {
+            const toNisaS = Math.min(nisaLeft, addS);
+            nisaLeft -= toNisaS;
+            if (addS - toNisaS > 0 && nisaOverflowAge === null) nisaOverflowAge = currentYearAge;
+            stockNisaBal += toNisaS;
+            stockTaxableBal += (addS - toNisaS);
+          }
+        }
+        // Individual stock always generates dividends (NISA tax-free, Taxable 20.315% taxed)
+        const divIncome = stockNisaBal * (dStockFree / 12) + stockTaxableBal * (dStockTaxed / 12);
+        stockNisaBal *= (1 + gmStockFree);
+        stockTaxableBal *= (1 + gmStockTaxed);
+        stockPriceBal = stockNisaBal + stockTaxableBal;
+
+        if (reinvestActive) {
+          if (state.pfReinvestStopMode === 'age' && currentYearAge >= state.pfReinvestStopAge) {
+            reinvestActive = false;
+            reinvestStoppedAge = currentYearAge;
+          } else if (state.pfReinvestStopMode === 'asset' && getCountedTotal() >= state.pfReinvestStopYen) {
+            reinvestActive = false;
+            reinvestStoppedAge = currentYearAge;
+          }
+        }
+
+        if (reinvestActive) {
+          if (state.applyTax) {
+            indexTaxableBal += divIncome;
+          } else {
+            const toNisaD = Math.min(nisaLeft, divIncome);
+            nisaLeft -= toNisaD;
+            if (divIncome - toNisaD > 0 && nisaOverflowAge === null) nisaOverflowAge = currentYearAge;
+            indexNisaBal += toNisaD;
+            indexTaxableBal += (divIncome - toNisaD);
+          }
+        } else {
+          stockDivBal += divIncome;
+        }
+        indexNisaBal *= (1 + rmIndexFree);
+        indexTaxableBal *= (1 + rmIndexTaxed);
+        indexBal = indexNisaBal + indexTaxableBal;
+
+        // 2. Apply withdrawals (only from counted assets)
+        let monthShortfall = 0;
+        if (isFirstMonthOfYear) {
+          for (const w of state.pfWithdrawals) {
+            if (w.mode === 'yearly' && currentYearAge >= w.age && (w.amount > 0 || (w.unit === 'pct' && w.minEnabled && (w.minYen || 0) > 0))) {
+              const wYen = calcWithdrawalYen(w);
+              const sf = applyWithdrawal(wYen);
+              const actualW = wYen - sf;
+              totalWithdrawnYen += actualW;
+              yearWithdrawnByAge[currentYearAge] = (yearWithdrawnByAge[currentYearAge] || 0) + actualW;
+              monthShortfall += sf;
+            }
+          }
+        }
+
+        for (const w of state.pfWithdrawals) {
+          if (w.mode === 'monthly' && currentYearAge >= w.age && (w.amount > 0 || (w.unit === 'pct' && w.minEnabled && (w.minYen || 0) > 0))) {
+            const wYen = calcWithdrawalYen(w);
+            const sf = applyWithdrawal(wYen);
+            const actualW = wYen - sf;
+            totalWithdrawnYen += actualW;
+            yearWithdrawnByAge[currentYearAge] = (yearWithdrawnByAge[currentYearAge] || 0) + actualW;
+            monthShortfall += sf;
+          }
+        }
+
+        // Apply lump-sum withdrawal right upon reaching w.age (so snapshotsByAge[w.age] reflects it immediately)
+        if (isEndOfYear) {
+          for (const w of state.pfWithdrawals) {
+            if (w.mode === 'lump' && w.age === reachedAge && (w.amount > 0 || (w.unit === 'pct' && w.minEnabled && (w.minYen || 0) > 0))) {
+              const wYen = calcWithdrawalYen(w);
+              const sf = applyWithdrawal(wYen);
+              const actualW = wYen - sf;
+              totalWithdrawnYen += actualW;
+              yearWithdrawnByAge[reachedAge] = (yearWithdrawnByAge[reachedAge] || 0) + actualW;
+              monthShortfall += sf;
+            }
+          }
+        }
+
+        // 3. Check depletion
+        if (depletionMonths === null && (monthShortfall > 1 || getCountedTotal() <= 1)) {
+          const hasActiveWithdrawal = state.pfWithdrawals.some((w) => (w.amount > 0 || (w.unit === 'pct' && w.minEnabled && (w.minYen || 0) > 0)) && currentYearAge >= w.age);
+          if (hasActiveWithdrawal) {
+            depletionMonths = m;
+          }
+        }
+
+        if (m % 12 === 0) {
+          const yr = m / 12;
+          const age = startAge + yr;
+          const tot = getCountedTotal();
+          const real = tot / Math.pow(1 + i, yr);
+
+          labels.push(age + '歳');
+          cashSeries.push(Math.round(cashBal));
+          stockSeries.push(Math.round(getCountedStock()));
+          indexSeries.push(Math.round(indexBal));
+          realSeries.push(Math.round(real));
+
+          cumWithdrawnByAge[age] = totalWithdrawnYen;
+          snapshotsByAge[age] = {
+            total: tot,
+            real,
+            stockCounted: getCountedStock(),
+            stockPrice: stockPriceBal,
+            stockDiv: stockDivBal,
+            index: indexBal,
+            cash: cashBal,
+          };
+        }
+      }
+
+      const snapshotAtEndAge = snapshotsByAge[endAge] || snapshotsByAge[simMaxAge];
+      const finalTotalAtMax = getCountedTotal();
+      const targetPV = state.targetPVYen;
+      const diff = snapshotAtEndAge.real - targetPV;
+      const annualDiv = snapshotAtEndAge.stockPrice * (state.applyTax && !state.pfStockSplitEnabled ? dStockTaxed : dStockFree);
+      const realCashAtEnd = targetYearOffset === 0 ? snapshotAtEndAge.cash : snapshotAtEndAge.cash / Math.pow(1 + i, targetYearOffset);
+
+      els.pfStockRefInput.textContent = '参考: ' + formatRefJapaneseYen(state.pfStockYen);
+      els.pfStockAddRef.textContent = '参考: ' + formatRefJapaneseYen(state.pfStockAddYen);
+      els.pfIndexRefInput.textContent = '参考: ' + formatRefJapaneseYen(state.pfIndexYen);
+      els.pfCashRefInput.textContent = '参考: ' + formatRefJapaneseYen(state.pfCashYen);
+      els.pfMonthlyIndexRef.textContent = '参考: ' + formatRefJapaneseYen(state.pfMonthlyIndexYen);
+      els.pfCurrentTotalBadge.textContent = `合計 ${formatYen(pTotal)}`;
+      els.pfResultSubtitle.textContent = `${startAge}歳から${endAge}歳まで運用・${simMaxAge}歳まで取り崩し試算`;
+      els.pfTargetAgeLabel.textContent = `${endAge}歳`;
+
+      if (diff >= 0) {
+        els.pfTargetStatusBadge.textContent = `${endAge}歳で目標達成（+${formatYen(diff)}）`;
+        els.pfTargetStatusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 font-medium tabular-nums';
+      } else {
+        els.pfTargetStatusBadge.textContent = `${endAge}歳で目標まで あと${formatYen(-diff)}`;
+        els.pfTargetStatusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-white/10 text-amber-200 font-medium tabular-nums';
+      }
+
+      els.pfFinalNominal.textContent = formatYen(snapshotAtEndAge.total);
+      els.pfFinalReal.textContent = formatYen(snapshotAtEndAge.real);
+
+      if (depletionMonths !== null) {
+        const depAge = startAge + Math.floor(depletionMonths / 12);
+        const depMo = depletionMonths % 12;
+        els.pfDepletionText.textContent = depMo > 0 ? `${depAge}歳${depMo}ヶ月で枯渇` : `${depAge}歳で枯渇`;
+        els.pfDepletionText.className = 'text-sm sm:text-base font-bold text-rose-300 mt-0.5 tabular-nums';
+      } else {
+        els.pfDepletionText.textContent = `${simMaxAge}歳まで枯渇なし`;
+        els.pfDepletionText.className = 'text-sm sm:text-base font-bold text-emerald-300 mt-0.5 tabular-nums';
+      }
+      els.pfMaxAgeBalance.textContent = `${simMaxAge}歳残高: ${formatYen(finalTotalAtMax)}（累計取崩 ${formatYen(totalWithdrawnYen)}）`;
+
+      els.pfStockFv.textContent = formatYen(snapshotAtEndAge.stockCounted);
+      const stockSubParts = [];
+      stockSubParts.push(state.pfIncludeStock ? `株${formatYen(snapshotAtEndAge.stockPrice)}` : '株除外');
+      if (state.pfStockReinvest) {
+        if (reinvestStoppedAge !== null) {
+          stockSubParts.push(`${reinvestStoppedAge}歳で再投資終了`);
+        } else {
+          stockSubParts.push('配当は投信へ再投資');
+        }
+        if (snapshotAtEndAge.stockDiv > 0 && state.pfIncludeDiv) {
+          stockSubParts.push(`配当${formatYen(snapshotAtEndAge.stockDiv)}`);
+        }
+      } else {
+        stockSubParts.push(state.pfIncludeDiv ? `配当${formatYen(snapshotAtEndAge.stockDiv)}` : '配当除外');
+      }
+
+      els.pfReinvestStopBox.classList.toggle('hidden', !state.pfStockReinvest);
+      els.pfStockAddBox.classList.toggle('hidden', !state.pfStockAddEnabled);
+      els.pfStockAddToggle.setAttribute('aria-checked', String(state.pfStockAddEnabled));
+      els.pfStockAddToggle.classList.toggle('bg-indigo-600', state.pfStockAddEnabled);
+      els.pfStockAddToggle.classList.toggle('bg-slate-300', !state.pfStockAddEnabled);
+      els.pfStockAddKnob.classList.toggle('translate-x-4', state.pfStockAddEnabled);
+      els.pfStockAddKnob.classList.toggle('translate-x-0', !state.pfStockAddEnabled);
+      els.pfReinvestStopMode.value = state.pfReinvestStopMode;
+      els.pfReinvestStopAgeRow.classList.toggle('hidden', state.pfReinvestStopMode !== 'age');
+      els.pfReinvestStopAssetRow.classList.toggle('hidden', state.pfReinvestStopMode !== 'asset');
+      els.pfReinvestStopYenRef.textContent = '参考: ' + formatRefJapaneseYen(state.pfReinvestStopYen);
+      els.pfStockDiv.textContent = `${stockSubParts.join(' / ')}`;
+      els.pfStockRef.textContent = `年配目安 ${formatYen(annualDiv)}${!state.pfIncludeStock ? `（参考株価 ${formatYen(snapshotAtEndAge.stockPrice)}）` : ''}`;
+
+      els.pfIndexFv.textContent = formatYen(snapshotAtEndAge.index);
+      els.pfIndexDesc.textContent = state.contribChanges.length > 0 ? `年${state.pfIndexReturn.toFixed(1)}%＋積立（途中変更あり）` : (pmt > 0 ? `年${state.pfIndexReturn.toFixed(1)}%＋毎月${formatYen(pmt)}` : `年率${state.pfIndexReturn.toFixed(1)}%運用`);
+      els.pfCashFv.textContent = formatYen(snapshotAtEndAge.cash);
+      els.pfCashReal.textContent = `実質価値 ${formatYen(realCashAtEnd)}`;
+
+      // Update Inspect Age Snapshot
+      const clampedInspectAge = Math.min(simMaxAge, Math.max(startAge, state.pfInspectAge));
+      const snap = snapshotsByAge[clampedInspectAge] || snapshotsByAge[simMaxAge];
+      els.pfInspTotal.textContent = formatYen(snap.total);
+      els.pfInspReal.textContent = `実質 ${formatYen(snap.real)}`;
+      els.pfInspStock.textContent = formatYen(snap.stockCounted);
+      els.pfInspStockSub.textContent = state.pfIncludeStock
+        ? `株${formatYen(snap.stockPrice)}`
+        : `評価外（参考 ${formatYen(snap.stockPrice)}）`;
+      els.pfInspIndex.textContent = formatYen(snap.index);
+      els.pfInspCash.textContent = formatYen(snap.cash);
+      const yearW = yearWithdrawnByAge[clampedInspectAge] || 0;
+      const cumW = cumWithdrawnByAge[clampedInspectAge] || 0;
+      els.pfInspYearW.textContent = formatYen(yearW);
+      els.pfInspYearWRef.textContent = `${clampedInspectAge}歳の1年間（参考: ${formatRefJapaneseYen(yearW)}）`;
+      els.pfInspCumW.textContent = formatYen(cumW);
+      els.pfInspCumWRef.textContent = `${clampedInspectAge}歳到達時点（参考: ${formatRefJapaneseYen(cumW)}）`;
+
+      els.pfInfLabel.textContent = state.inflationRate.toFixed(1);
+      els.pfNisaBox.classList.toggle('hidden', state.applyTax);
+      if (document.activeElement !== els.pfNisaRemaining) {
+        els.pfNisaRemaining.value = Math.round(state.nisaRemainingYen).toLocaleString('ja-JP');
+      }
+      els.pfNisaRef.textContent = '参考: ' + formatRefJapaneseYen(state.nisaRemainingYen);
+      els.pfNisaStatus.textContent = nisaOverflowAge !== null
+        ? `※ ${nisaOverflowAge}歳でNISA枠上限到達（以降は課税口座で試算）`
+        : '枠内は非課税・超過分は課税口座（20.315%）で試算';
+
+      els.pfStockSplitBox.classList.toggle('hidden', !state.pfStockSplitEnabled);
+      els.pfStockAmount.readOnly = state.pfStockSplitEnabled;
+      els.pfStockAmount.classList.toggle('bg-slate-100', state.pfStockSplitEnabled);
+      els.pfStockAmount.classList.toggle('bg-white', !state.pfStockSplitEnabled);
+      if (state.pfStockSplitEnabled && document.activeElement !== els.pfStockAmount) {
+        els.pfStockAmount.value = Math.round(state.pfStockYen).toLocaleString('ja-JP');
+      }
+      els.pfStockNisaRef.textContent = '参考: ' + formatRefJapaneseYen(state.pfStockNisaYen);
+      els.pfStockTaxableRef.textContent = '参考: ' + formatRefJapaneseYen(state.pfStockTaxableYen);
+      syncSmallToggle(els.pfStockSplitToggle, els.pfStockSplitKnob, state.pfStockSplitEnabled);
+      if (document.activeElement !== els.pfStartAge) {
+        els.pfStartAge.value = state.currentAge;
+      }
+      if (document.activeElement !== els.pfEndAge) {
+        els.pfEndAge.value = state.pfEndAge;
+      }
+      if (document.activeElement !== els.pfMonthlyIndex) {
+        els.pfMonthlyIndex.value = state.pfMonthlyIndexYen.toLocaleString('ja-JP');
+      }
+
+      function syncSmallToggle(btn, knob, on) {
+        btn.setAttribute('aria-checked', String(on));
+        btn.classList.toggle('bg-indigo-600', on);
+        btn.classList.toggle('bg-slate-300', !on);
+        knob.classList.toggle('translate-x-3', on);
+        knob.classList.toggle('translate-x-0', !on);
+      }
+      syncSmallToggle(els.pfIncludeStockToggle, els.pfIncludeStockKnob, state.pfIncludeStock);
+      syncSmallToggle(els.pfIncludeDivToggle, els.pfIncludeDivKnob, state.pfIncludeDiv);
+
+      els.pfStockReinvestToggle.setAttribute('aria-checked', String(state.pfStockReinvest));
+      if (state.pfStockReinvest) {
+        els.pfStockReinvestToggle.classList.remove('bg-slate-300');
+        els.pfStockReinvestToggle.classList.add('bg-indigo-600');
+        els.pfStockReinvestKnob.classList.remove('translate-x-0');
+        els.pfStockReinvestKnob.classList.add('translate-x-4');
+      } else {
+        els.pfStockReinvestToggle.classList.remove('bg-indigo-600');
+        els.pfStockReinvestToggle.classList.add('bg-slate-300');
+        els.pfStockReinvestKnob.classList.remove('translate-x-4');
+        els.pfStockReinvestKnob.classList.add('translate-x-0');
+      }
+
+      els.pfTaxToggle.setAttribute('aria-checked', String(state.applyTax));
+      if (state.applyTax) {
+        els.pfTaxToggle.classList.remove('bg-slate-200');
+        els.pfTaxToggle.classList.add('bg-blue-600');
+        els.pfTaxToggleKnob.classList.remove('translate-x-0');
+        els.pfTaxToggleKnob.classList.add('translate-x-5');
+      } else {
+        els.pfTaxToggle.classList.remove('bg-blue-600');
+        els.pfTaxToggle.classList.add('bg-slate-200');
+        els.pfTaxToggleKnob.classList.remove('translate-x-5');
+        els.pfTaxToggleKnob.classList.add('translate-x-0');
+      }
+
+      const ctx = document.getElementById('pf-chart').getContext('2d');
+      if (pfChart) {
+        pfChart.destroy();
+      }
+
+      pfChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: '現預金（利回り0%）',
+              data: cashSeries,
+              borderColor: '#f59e0b',
+              backgroundColor: 'rgba(245, 158, 11, 0.25)',
+              fill: true,
+              stack: 'assets',
+              tension: 0.2,
+              borderWidth: 1.5,
+              pointRadius: 0,
+            },
+            {
+              label: '個別株（評価設定反映）',
+              data: stockSeries,
+              borderColor: '#6366f1',
+              backgroundColor: 'rgba(99, 102, 241, 0.28)',
+              fill: true,
+              stack: 'assets',
+              tension: 0.2,
+              borderWidth: 1.5,
+              pointRadius: 0,
+            },
+            {
+              label: 'インデックス投資',
+              data: indexSeries,
+              borderColor: '#2563eb',
+              backgroundColor: 'rgba(37, 99, 235, 0.28)',
+              fill: true,
+              stack: 'assets',
+              tension: 0.2,
+              borderWidth: 1.5,
+              pointRadius: 0,
+            },
+            {
+              label: '合計の実質価値（現在価値ベース）',
+              data: realSeries,
+              stack: 'real',
+              borderColor: '#10b981',
+              backgroundColor: 'transparent',
+              borderDash: [5, 4],
+              tension: 0.25,
+              borderWidth: 2.2,
+              pointRadius: 0,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, usePointStyle: true, font: { size: 11 } },
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${formatYen(Number(ctx.parsed.y))}`,
+              },
+            },
+          },
+          scales: {
+            y: {
+              stacked: true,
+              beginAtZero: true,
+              ticks: { callback: (v) => Number(v).toLocaleString('ja-JP') + '円', font: { size: 10 } },
+              grid: { color: '#f1f5f9' },
+            },
+            x: {
+              ticks: { maxTicksLimit: 8, font: { size: 11 } },
+              grid: { display: false },
+            },
+          },
+        },
+      });
+    }
+
+    function renderAll() {
+      updateTabUI();
+      render();
+      renderTsumitate();
+      renderPortfolio();
+    }
+
+    // Tab listeners
+    els.tabReverse.addEventListener('click', () => {
+      state.activeTab = 'reverse';
+      renderAll();
+    });
+    els.tabTsumitate.addEventListener('click', () => {
+      state.activeTab = 'tsumitate';
+      renderAll();
+    });
+    els.tabPortfolio.addEventListener('click', () => {
+      state.activeTab = 'portfolio';
+      renderAll();
+    });
+
+    // Reverse tab listeners
+    els.currentAgeSlider.addEventListener('input', (e) => {
+      state.currentAge = clampNumber(e.target.value, 18, 85, 30);
+      els.currentAgeInput.value = state.currentAge;
+      renderAll();
+    });
+    els.currentAgeInput.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.currentAge = clampNumber(e.target.value, 18, 85, 30);
+      els.currentAgeSlider.value = state.currentAge;
+      renderAll();
+    });
+    els.currentAgeInput.addEventListener('blur', () => { els.currentAgeInput.value = state.currentAge; });
+
+    els.retireAgeInput.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.retireAge = clampNumber(e.target.value, 40, 90, 65);
+      render();
+    });
+    els.retireAgeInput.addEventListener('blur', () => { els.retireAgeInput.value = state.retireAge; });
+
+    els.retirePresets.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.retireAge = Number(btn.dataset.retire);
+        els.retireAgeInput.value = state.retireAge;
+        render();
+      });
+    });
+
+    els.inflationInput.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.inflationRate = clampNumber(e.target.value, 0, 15, 2.0);
+      renderAll();
+    });
+    els.inflationInput.addEventListener('blur', () => { els.inflationInput.value = state.inflationRate.toFixed(1); });
+
+    els.returnInput.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.returnRate = clampNumber(e.target.value, 0, 20, 5.0);
+      renderAll();
+    });
+    els.returnInput.addEventListener('blur', () => { els.returnInput.value = state.returnRate.toFixed(1); });
+
+    els.targetPvInput.addEventListener('input', () => {
+      const num = formatInputWithCommas(els.targetPvInput);
+      if (num === null) return;
+      state.targetPVYen = clampNumber(num, 10000, 5000000000, 30000000);
+      renderAll();
+    });
+    els.targetPvInput.addEventListener('blur', () => { els.targetPvInput.value = state.targetPVYen.toLocaleString('ja-JP'); });
+
+    els.taxToggle.addEventListener('click', () => {
+      state.applyTax = !state.applyTax;
+      renderAll();
+    });
+
+    // Tsumitate tab listeners (synced with Portfolio tab)
+    els.tsuMonthlySlider.addEventListener('input', (e) => {
+      state.tsuMonthlyYen = clampNumber(e.target.value, 0, 10000000, 30000);
+      state.pfMonthlyIndexYen = state.tsuMonthlyYen;
+      els.tsuMonthlyInput.value = state.tsuMonthlyYen.toLocaleString('ja-JP');
+      renderAll();
+    });
+    els.tsuMonthlyInput.addEventListener('input', () => {
+      const num = formatInputWithCommas(els.tsuMonthlyInput);
+      if (num === null) return;
+      state.tsuMonthlyYen = clampNumber(num, 0, 10000000, 30000);
+      state.pfMonthlyIndexYen = state.tsuMonthlyYen;
+      els.tsuMonthlySlider.value = Math.min(200000, state.tsuMonthlyYen);
+      renderAll();
+    });
+    els.tsuMonthlyInput.addEventListener('blur', () => { els.tsuMonthlyInput.value = state.tsuMonthlyYen.toLocaleString('ja-JP'); });
+
+    els.tsuMonthlyPresets.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.tsuMonthlyYen = Number(btn.dataset.monthly);
+        state.pfMonthlyIndexYen = state.tsuMonthlyYen;
+        els.tsuMonthlyInput.value = state.tsuMonthlyYen.toLocaleString('ja-JP');
+        els.tsuMonthlySlider.value = Math.min(200000, state.tsuMonthlyYen);
+        renderAll();
+      });
+    });
+
+    els.tsuStartAge.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.currentAge = clampNumber(e.target.value, 18, 85, 30);
+      els.currentAgeInput.value = state.currentAge;
+      els.currentAgeSlider.value = state.currentAge;
+      renderAll();
+    });
+    els.tsuStartAge.addEventListener('blur', () => { els.tsuStartAge.value = state.currentAge; });
+
+    els.tsuEndAge.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.tsuEndAge = clampNumber(e.target.value, 20, 90, 65);
+      state.pfEndAge = state.tsuEndAge;
+      renderAll();
+    });
+    els.tsuEndAge.addEventListener('blur', () => { els.tsuEndAge.value = state.tsuEndAge; });
+
+    els.tsuEndPresets.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.tsuEndAge = Number(btn.dataset.tsuEnd);
+        state.pfEndAge = state.tsuEndAge;
+        els.tsuEndAge.value = state.tsuEndAge;
+        renderAll();
+      });
+    });
+
+    els.tsuInflationInput.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.inflationRate = clampNumber(e.target.value, 0, 15, 2.0);
+      els.inflationInput.value = state.inflationRate;
+      renderAll();
+    });
+    els.tsuInflationInput.addEventListener('blur', () => { els.tsuInflationInput.value = state.inflationRate.toFixed(1); });
+
+    els.tsuReturnInput.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.returnRate = clampNumber(e.target.value, 0, 20, 5.0);
+      els.returnInput.value = state.returnRate;
+      renderAll();
+    });
+    els.tsuReturnInput.addEventListener('blur', () => { els.tsuReturnInput.value = state.returnRate.toFixed(1); });
+
+    els.tsuTaxToggle.addEventListener('click', () => {
+      state.applyTax = !state.applyTax;
+      renderAll();
+    });
+
+    // Portfolio tab listeners
+    els.tsuNisaRemaining.addEventListener('input', () => {
+      const num = formatInputWithCommas(els.tsuNisaRemaining);
+      if (num === null) return;
+      state.nisaRemainingYen = clampNumber(num, 0, 18000000, 18000000);
+      renderAll();
+    });
+    els.tsuNisaRemaining.addEventListener('blur', () => { els.tsuNisaRemaining.value = state.nisaRemainingYen.toLocaleString('ja-JP'); });
+
+    els.pfNisaRemaining.addEventListener('input', () => {
+      const num = formatInputWithCommas(els.pfNisaRemaining);
+      if (num === null) return;
+      state.nisaRemainingYen = clampNumber(num, 0, 18000000, 18000000);
+      renderAll();
+    });
+    els.pfNisaRemaining.addEventListener('blur', () => { els.pfNisaRemaining.value = state.nisaRemainingYen.toLocaleString('ja-JP'); });
+
+    els.pfStockSplitToggle.addEventListener('click', () => {
+      state.pfStockSplitEnabled = !state.pfStockSplitEnabled;
+      if (state.pfStockSplitEnabled) {
+        if (state.pfStockNisaYen + state.pfStockTaxableYen !== state.pfStockYen) {
+          state.pfStockNisaYen = state.applyTax ? 0 : state.pfStockYen;
+          state.pfStockTaxableYen = state.applyTax ? state.pfStockYen : 0;
+        }
+        els.pfStockNisa.value = state.pfStockNisaYen.toLocaleString('ja-JP');
+        els.pfStockTaxable.value = state.pfStockTaxableYen.toLocaleString('ja-JP');
+      }
+      renderPortfolio(true);
+    });
+
+    els.pfStockNisa.addEventListener('input', () => {
+      const num = formatInputWithCommas(els.pfStockNisa);
+      if (num === null) return;
+      state.pfStockNisaYen = clampNumber(num, 0, 10000000000, 0);
+      state.pfStockYen = state.pfStockNisaYen + state.pfStockTaxableYen;
+      renderPortfolio(true);
+    });
+    els.pfStockNisa.addEventListener('blur', () => { els.pfStockNisa.value = state.pfStockNisaYen.toLocaleString('ja-JP'); });
+
+    els.pfStockTaxable.addEventListener('input', () => {
+      const num = formatInputWithCommas(els.pfStockTaxable);
+      if (num === null) return;
+      state.pfStockTaxableYen = clampNumber(num, 0, 10000000000, 0);
+      state.pfStockYen = state.pfStockNisaYen + state.pfStockTaxableYen;
+      renderPortfolio(true);
+    });
+    els.pfStockTaxable.addEventListener('blur', () => { els.pfStockTaxable.value = state.pfStockTaxableYen.toLocaleString('ja-JP'); });
+
+    els.pfStockAmount.addEventListener('input', () => {
+      const num = formatInputWithCommas(els.pfStockAmount);
+      if (num === null) return;
+      state.pfStockYen = clampNumber(num, 0, 10000000000, 1500000);
+      renderPortfolio(true);
+    });
+    els.pfStockAmount.addEventListener('blur', () => { els.pfStockAmount.value = state.pfStockYen.toLocaleString('ja-JP'); });
+
+    els.pfStockYield.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.pfStockYield = clampNumber(e.target.value, 0, 20, 3.5);
+      renderPortfolio(true);
+    });
+    els.pfStockYield.addEventListener('blur', () => { els.pfStockYield.value = state.pfStockYield.toFixed(1); });
+
+    els.pfStockGrowth.addEventListener('input', (e) => {
+      if (e.target.value === '' || e.target.value === '-') return;
+      state.pfStockGrowth = clampNumber(e.target.value, -20, 30, 0.0);
+      renderPortfolio(true);
+    });
+    els.pfStockGrowth.addEventListener('blur', () => { els.pfStockGrowth.value = state.pfStockGrowth.toFixed(1); });
+
+    els.pfStockAddToggle.addEventListener('click', () => {
+      state.pfStockAddEnabled = !state.pfStockAddEnabled;
+      renderPortfolio(true);
+    });
+
+    els.pfStockAddAmount.addEventListener('input', () => {
+      const num = formatInputWithCommas(els.pfStockAddAmount);
+      if (num === null) return;
+      state.pfStockAddYen = clampNumber(num, 0, 1000000000, 0);
+      renderPortfolio(true);
+    });
+    els.pfStockAddAmount.addEventListener('blur', () => { els.pfStockAddAmount.value = state.pfStockAddYen.toLocaleString('ja-JP'); });
+
+    els.pfStockAddYears.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.pfStockAddYears = clampNumber(e.target.value, 0, 80, 10);
+      renderPortfolio(true);
+    });
+    els.pfStockAddYears.addEventListener('blur', () => { els.pfStockAddYears.value = state.pfStockAddYears; });
+
+    els.pfStockReinvestToggle.addEventListener('click', () => {
+      state.pfStockReinvest = !state.pfStockReinvest;
+      renderPortfolio(true);
+    });
+
+    els.pfReinvestStopMode.addEventListener('change', (e) => {
+      const v = e.target.value;
+      state.pfReinvestStopMode = (v === 'age' || v === 'asset') ? v : 'always';
+      renderPortfolio(true);
+    });
+
+    els.pfReinvestStopAge.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.pfReinvestStopAge = clampNumber(e.target.value, 18, 110, 65);
+      renderPortfolio(true);
+    });
+    els.pfReinvestStopAge.addEventListener('blur', () => { els.pfReinvestStopAge.value = state.pfReinvestStopAge; });
+
+    els.pfReinvestStopYen.addEventListener('input', () => {
+      const num = formatInputWithCommas(els.pfReinvestStopYen);
+      if (num === null) return;
+      state.pfReinvestStopYen = clampNumber(num, 0, 10000000000, 30000000);
+      renderPortfolio(true);
+    });
+    els.pfReinvestStopYen.addEventListener('blur', () => { els.pfReinvestStopYen.value = state.pfReinvestStopYen.toLocaleString('ja-JP'); });
+    els.pfIncludeStockToggle.addEventListener('click', () => {
+      state.pfIncludeStock = !state.pfIncludeStock;
+      renderPortfolio(true);
+    });
+    els.pfIncludeDivToggle.addEventListener('click', () => {
+      state.pfIncludeDiv = !state.pfIncludeDiv;
+      renderPortfolio(true);
+    });
+
+    els.pfIndexAmount.addEventListener('input', () => {
+      const num = formatInputWithCommas(els.pfIndexAmount);
+      if (num === null) return;
+      state.pfIndexYen = clampNumber(num, 0, 10000000000, 2500000);
+      renderPortfolio(true);
+    });
+    els.pfIndexAmount.addEventListener('blur', () => { els.pfIndexAmount.value = state.pfIndexYen.toLocaleString('ja-JP'); });
+
+    els.pfIndexReturn.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.pfIndexReturn = clampNumber(e.target.value, 0, 20, 5.0);
+      renderPortfolio(true);
+    });
+    els.pfIndexReturn.addEventListener('blur', () => { els.pfIndexReturn.value = state.pfIndexReturn.toFixed(1); });
+
+    els.pfCashAmount.addEventListener('input', () => {
+      const num = formatInputWithCommas(els.pfCashAmount);
+      if (num === null) return;
+      state.pfCashYen = clampNumber(num, 0, 10000000000, 1000000);
+      renderPortfolio(true);
+    });
+    els.pfCashAmount.addEventListener('blur', () => { els.pfCashAmount.value = state.pfCashYen.toLocaleString('ja-JP'); });
+
+    els.pfStartAge.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.currentAge = clampNumber(e.target.value, 18, 85, 30);
+      els.currentAgeInput.value = state.currentAge;
+      els.currentAgeSlider.value = state.currentAge;
+      renderAll();
+    });
+    els.pfStartAge.addEventListener('blur', () => { els.pfStartAge.value = state.currentAge; });
+
+    els.pfEndAge.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.pfEndAge = clampNumber(e.target.value, 20, 90, 65);
+      state.tsuEndAge = state.pfEndAge;
+      renderAll();
+    });
+    els.pfEndAge.addEventListener('blur', () => { els.pfEndAge.value = state.pfEndAge; });
+
+    els.pfSimMaxAge.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.pfSimMaxAge = clampNumber(e.target.value, 50, 110, 100);
+      renderPortfolio(true);
+    });
+    els.pfSimMaxAge.addEventListener('blur', () => { els.pfSimMaxAge.value = state.pfSimMaxAge; });
+
+    els.pfMonthlyIndex.addEventListener('input', () => {
+      const num = formatInputWithCommas(els.pfMonthlyIndex);
+      if (num === null) return;
+      state.pfMonthlyIndexYen = clampNumber(num, 0, 10000000, 0);
+      state.tsuMonthlyYen = state.pfMonthlyIndexYen;
+      renderAll();
+    });
+    els.pfMonthlyIndex.addEventListener('blur', () => { els.pfMonthlyIndex.value = state.pfMonthlyIndexYen.toLocaleString('ja-JP'); });
+
+    els.pfTaxToggle.addEventListener('click', () => {
+      state.applyTax = !state.applyTax;
+      renderAll();
+    });
+
+    function addContribChangeRule() {
+      const defaultAge = Math.min(state.pfEndAge - 1, Math.max(state.currentAge + 5, 40));
+      state.contribChanges.push({
+        id: state.nextContribChangeId++,
+        age: Math.max(state.currentAge, defaultAge),
+        amount: 50000,
+      });
+      renderAll();
+    }
+    els.tsuAddContribBtn.addEventListener('click', addContribChangeRule);
+    els.pfAddContribBtn.addEventListener('click', addContribChangeRule);
+
+    els.pfAddWithdrawalBtn.addEventListener('click', () => {
+      state.pfWithdrawals.push({
+        id: state.nextWithdrawalId++,
+        age: state.pfEndAge,
+        mode: 'monthly',
+        unit: 'yen',
+        amount: 100000,
+        minEnabled: false,
+        minYen: 0,
+        minPeriod: 'monthly',
+      });
+      renderPortfolio(false);
+    });
+
+    els.pfInspectAge.addEventListener('input', (e) => {
+      if (e.target.value === '') return;
+      state.pfInspectAge = clampNumber(e.target.value, 18, 110, 65);
+      renderPortfolio(true);
+    });
+    els.pfInspectAge.addEventListener('blur', () => { els.pfInspectAge.value = state.pfInspectAge; });
+
+    els.resetBtn.addEventListener('click', () => {
+      state.currentAge = 30;
+      state.retireAge = 65;
+      state.inflationRate = 2.0;
+      state.returnRate = 5.0;
+      state.targetPVYen = 30000000;
+      state.applyTax = false;
+      state.nisaRemainingYen = 18000000;
+      state.pfStockSplitEnabled = false;
+      state.pfStockNisaYen = 1500000;
+      state.pfStockTaxableYen = 0;
+      state.tsuMonthlyYen = 30000;
+      state.tsuEndAge = 65;
+      state.contribChanges = [];
+      state.nextContribChangeId = 1;
+      state.pfStockYen = 1500000;
+      state.pfStockYield = 3.5;
+      state.pfStockGrowth = 0.0;
+      state.pfStockAddEnabled = false;
+      state.pfStockAddYen = 0;
+      state.pfStockAddYears = 10;
+      state.pfIncludeStock = true;
+      state.pfIncludeDiv = true;
+      state.pfIndexYen = 2500000;
+      state.pfIndexReturn = 5.0;
+      state.pfCashYen = 1000000;
+      state.pfEndAge = 65;
+      state.pfSimMaxAge = 100;
+      state.pfInspectAge = 65;
+      state.pfMonthlyIndexYen = 30000;
+      state.pfStockReinvest = true;
+      state.pfReinvestStopMode = 'always';
+      state.pfReinvestStopAge = 65;
+      state.pfReinvestStopYen = 30000000;
+      state.pfWithdrawals = [{ id: 1, age: 65, mode: 'monthly', unit: 'yen', amount: 150000, minEnabled: false, minYen: 0, minPeriod: 'monthly' }];
+      state.nextWithdrawalId = 2;
+
+      els.currentAgeInput.value = 30;
+      els.currentAgeSlider.value = 30;
+      els.retireAgeInput.value = 65;
+      els.inflationInput.value = '2.0';
+      els.returnInput.value = '5.0';
+      els.targetPvInput.value = '30,000,000';
+      els.tsuMonthlyInput.value = '30,000';
+      els.tsuMonthlySlider.value = 30000;
+      els.tsuEndAge.value = 65;
+      els.pfStockAmount.value = '1,500,000';
+      els.pfStockYield.value = '3.5';
+      els.pfStockGrowth.value = '0.0';
+      els.pfStockAddAmount.value = '0';
+      els.pfStockAddYears.value = 10;
+      els.pfIndexAmount.value = '2,500,000';
+      els.pfIndexReturn.value = '5.0';
+      els.pfCashAmount.value = '1,000,000';
+      els.pfEndAge.value = 65;
+      els.pfSimMaxAge.value = 100;
+      els.pfInspectAge.value = 65;
+      els.pfMonthlyIndex.value = '30,000';
+      els.pfReinvestStopAge.value = 65;
+      els.pfReinvestStopYen.value = '30,000,000';
+      renderAll();
+    });
+
+    // --- Guided Q&A Auto-Fill Wizard ---
+    const wizardModal = document.getElementById('wizard-modal');
+    const wizardBanner = document.getElementById('wizard-banner');
+    const wizardBody = document.getElementById('wizard-body');
+    const wizardStepBadge = document.getElementById('wizard-step-badge');
+    const wizardProgressBar = document.getElementById('wizard-progress-bar');
+    const wizardPrevBtn = document.getElementById('wizard-prev-btn');
+    const wizardNextBtn = document.getElementById('wizard-next-btn');
+    const wizardApplyBtn = document.getElementById('wizard-apply-btn');
+
+    const wizState = {
+      stepIdx: 0,
+      purpose: 'reverse', // 'reverse' | 'tsumitate' | 'portfolio'
+      currentAge: 30,
+      endAge: 65,
+      inflationRate: 2.0,
+      returnRate: 5.0,
+      applyTax: false,
+      nisaRemainingYen: 18000000,
+      targetPVYen: 30000000,
+      tsuMonthlyYen: 30000,
+      tsuHasChange: false,
+      tsuChangeAge: 40,
+      tsuChangeYen: 50000,
+      pfStockYen: 1500000,
+      pfStockYield: 3.5,
+      pfStockReinvest: true,
+      pfStockAddEnabled: false,
+      pfStockAddYen: 300000,
+      pfStockAddYears: 10,
+      pfIndexYen: 2500000,
+      pfCashYen: 1000000,
+      pfMonthlyIndexYen: 30000,
+      pfWithdrawEnabled: true,
+      pfWithdrawAge: 65,
+      pfWithdrawMode: 'monthly',
+      pfWithdrawUnit: 'yen',
+      pfWithdrawAmount: 150000,
+      pfWithdrawMinEnabled: false,
+      pfWithdrawMinYen: 100000,
+      pfWithdrawMinPeriod: 'monthly',
+    };
+
+    function getWizardSteps() {
+      if (wizState.purpose === 'reverse') return ['purpose', 'ages', 'reverse_detail'];
+      if (wizState.purpose === 'tsumitate') return ['purpose', 'ages', 'tsumitate_detail'];
+      return ['purpose', 'ages', 'pf_assets', 'pf_contrib', 'pf_withdraw'];
+    }
+
+    function openWizard() {
+      wizState.stepIdx = 0;
+      wizState.purpose = state.activeTab || 'reverse';
+      wizState.currentAge = state.currentAge;
+      wizState.endAge = state.activeTab === 'reverse' ? state.retireAge : state.pfEndAge;
+      wizState.inflationRate = state.inflationRate;
+      wizState.returnRate = state.activeTab === 'portfolio' ? state.pfIndexReturn : state.returnRate;
+      wizState.applyTax = state.applyTax;
+      wizState.nisaRemainingYen = state.nisaRemainingYen;
+      wizState.targetPVYen = state.targetPVYen;
+      wizState.tsuMonthlyYen = state.tsuMonthlyYen;
+      wizState.pfStockYen = state.pfStockYen;
+      wizState.pfStockYield = state.pfStockYield;
+      wizState.pfStockReinvest = state.pfStockReinvest;
+      wizState.pfStockAddEnabled = state.pfStockAddEnabled;
+      wizState.pfStockAddYen = state.pfStockAddYen || 300000;
+      wizState.pfStockAddYears = state.pfStockAddYears || 10;
+      wizState.pfIndexYen = state.pfIndexYen;
+      wizState.pfCashYen = state.pfCashYen;
+      wizState.pfMonthlyIndexYen = state.pfMonthlyIndexYen;
+      wizardModal.classList.remove('hidden');
+      renderWizardStep();
+    }
+
+    function closeWizard() {
+      wizardModal.classList.add('hidden');
+    }
+
+    function bindWizYenInput(inputId, refId, getter, setter, maxVal = 10000000000) {
+      const inp = document.getElementById(inputId);
+      const ref = document.getElementById(refId);
+      if (!inp) return;
+      inp.addEventListener('input', () => {
+        const num = formatInputWithCommas(inp);
+        if (num === null) return;
+        const v = clampNumber(num, 0, maxVal, getter());
+        setter(v);
+        if (ref) ref.textContent = '参考: ' + formatRefJapaneseYen(v);
+      });
+      inp.addEventListener('blur', () => {
+        inp.value = Math.round(getter()).toLocaleString('ja-JP');
+      });
+    }
+
+    function renderWizardStep() {
+      const steps = getWizardSteps();
+      const idx = Math.min(wizState.stepIdx, steps.length - 1);
+      wizState.stepIdx = idx;
+      const step = steps[idx];
+      const total = steps.length;
+
+      wizardStepBadge.textContent = `ステップ ${idx + 1} / ${total}`;
+      wizardProgressBar.style.width = `${Math.round(((idx + 1) / total) * 100)}%`;
+      wizardPrevBtn.classList.toggle('invisible', idx === 0);
+      const isLast = idx === total - 1;
+      wizardNextBtn.classList.toggle('hidden', isLast);
+      wizardApplyBtn.classList.toggle('hidden', !isLast);
+
+      if (step === 'purpose') {
+        const opts = [
+          { id: 'reverse', title: '老後目標額から「今必要な額」を逆算したい', desc: '例：65歳までに現在価値で3,000万円作るには、今いくら必要か' },
+          { id: 'tsumitate', title: '毎月の投信積立で「将来いくら貯まるか」を試算したい', desc: '例：毎月3万円（途中で5万円に変更など）を積み立てた結果を確認' },
+          { id: 'portfolio', title: '保有資産（株・投信・現金）と取り崩しまで試算したい', desc: '例：今の資産＋積立＋配当再投資、さらに老後の取り崩し・枯渇年齢まで試算' },
+        ];
+        wizardBody.innerHTML = `
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 mb-1">Q1. まず、何を試算しますか？</h3>
+            <p class="text-xs text-slate-500 mb-3">目的に合わせて質問内容とシミュレーターのタブを自動で切り替えます。</p>
+            <div class="space-y-2.5">
+              ${opts.map((o) => {
+                const active = wizState.purpose === o.id;
+                return `
+                  <button type="button" data-wiz-purpose="${o.id}" class="w-full text-left p-3.5 rounded-xl border transition ${active ? 'border-indigo-600 bg-indigo-50/70 ring-2 ring-indigo-500/20' : 'border-slate-200 bg-white hover:bg-slate-50'}">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs sm:text-sm font-bold text-slate-900">${o.title}</span>
+                      <span class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${active ? 'border-indigo-600 bg-indigo-600' : 'border-slate-300'}">
+                        ${active ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 mt-1">${o.desc}</p>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+        wizardBody.querySelectorAll('[data-wiz-purpose]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            wizState.purpose = btn.dataset.wizPurpose;
+            renderWizardStep();
+          });
+        });
+      } else if (step === 'ages') {
+        wizardBody.innerHTML = `
+          <div class="space-y-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 mb-1">Q2. 現在の年齢と目標・運用終了年齢を教えてください</h3>
+              <p class="text-xs text-slate-500">何歳から何歳まで資産形成（運用）を行うかの期間を設定します。</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">現在の年齢</label>
+                <div class="flex items-center gap-2">
+                  <input id="wiz-current-age" type="number" min="18" max="85" value="${wizState.currentAge}" class="w-full px-3 py-2 text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <span class="text-xs font-medium text-slate-600 shrink-0">歳</span>
+                </div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">目標・運用終了年齢</label>
+                <div class="flex items-center gap-2">
+                  <input id="wiz-end-age" type="number" min="20" max="90" value="${wizState.endAge}" class="w-full px-3 py-2 text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <span class="text-xs font-medium text-slate-600 shrink-0">歳</span>
+                </div>
+                <div class="flex gap-1.5 mt-2">
+                  ${[60, 65, 70].map((a) => `<button type="button" data-wiz-end="${a}" class="flex-1 py-1 text-[11px] font-medium rounded-md border ${wizState.endAge === a ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600'}">${a}歳</button>`).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        const curInp = document.getElementById('wiz-current-age');
+        const endInp = document.getElementById('wiz-end-age');
+        curInp.addEventListener('input', () => {
+          if (curInp.value !== '') wizState.currentAge = clampNumber(curInp.value, 18, 85, 30);
+        });
+        endInp.addEventListener('input', () => {
+          if (endInp.value !== '') wizState.endAge = clampNumber(endInp.value, 20, 90, 65);
+        });
+        wizardBody.querySelectorAll('[data-wiz-end]').forEach((b) => {
+          b.addEventListener('click', () => {
+            wizState.endAge = Number(b.dataset.wizEnd);
+            renderWizardStep();
+          });
+        });
+      } else if (step === 'reverse_detail') {
+        wizardBody.innerHTML = `
+          <div class="space-y-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 mb-1">Q3. 老後の目標額と前提条件を教えてください</h3>
+              <p class="text-xs text-slate-500">今の物価ベースで「老後にいくら相当を用意したいか」を入力します。</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <label class="block text-xs font-semibold text-slate-700">老後の目標額（現在価値）</label>
+              <div class="relative">
+                <input id="wiz-target-pv" type="text" inputmode="numeric" value="${Math.round(wizState.targetPVYen).toLocaleString('ja-JP')}" class="w-full pr-8 pl-3 py-2 text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <span class="absolute right-3 top-2.5 text-xs text-slate-500">円</span>
+              </div>
+              <p id="wiz-target-pv-ref" class="text-[11px] text-slate-500 text-right tabular-nums">参考: ${formatRefJapaneseYen(wizState.targetPVYen)}</p>
+              <div class="flex gap-1.5">
+                ${[20000000, 30000000, 50000000].map((v) => `<button type="button" data-wiz-pv="${v}" class="flex-1 py-1 text-[11px] font-medium rounded-md border ${wizState.targetPVYen === v ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600'}">${formatRefJapaneseYen(v)}</button>`).join('')}
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">想定インフレ率（年率）</label>
+                <div class="relative">
+                  <input id="wiz-inf" type="number" step="0.1" min="0" max="15" value="${wizState.inflationRate}" class="w-full pr-6 pl-2.5 py-1.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums" />
+                  <span class="absolute right-2.5 top-1.5 text-xs text-slate-500">%</span>
+                </div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">想定運用利回り（年率）</label>
+                <div class="relative">
+                  <input id="wiz-ret" type="number" step="0.1" min="0" max="20" value="${wizState.returnRate}" class="w-full pr-6 pl-2.5 py-1.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums" />
+                  <span class="absolute right-2.5 top-1.5 text-xs text-slate-500">%</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div>
+                <p class="text-xs font-semibold text-slate-800">運用益への課税（20.315%）</p>
+                <p class="text-[11px] text-slate-500">NISAなど非課税枠を使う場合はOFF</p>
+              </div>
+              <button id="wiz-tax-toggle" type="button" role="switch" aria-checked="${wizState.applyTax}" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent ${wizState.applyTax ? 'bg-indigo-600' : 'bg-slate-300'} transition-colors">
+                <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${wizState.applyTax ? 'translate-x-4' : 'translate-x-0'}"></span>
+              </button>
+            </div>
+          </div>
+        `;
+        bindWizYenInput('wiz-target-pv', 'wiz-target-pv-ref', () => wizState.targetPVYen, (v) => { wizState.targetPVYen = v; });
+        wizardBody.querySelectorAll('[data-wiz-pv]').forEach((b) => {
+          b.addEventListener('click', () => { wizState.targetPVYen = Number(b.dataset.wizPv); renderWizardStep(); });
+        });
+        document.getElementById('wiz-inf').addEventListener('input', (e) => { if (e.target.value !== '') wizState.inflationRate = clampNumber(e.target.value, 0, 15, 2.0); });
+        document.getElementById('wiz-ret').addEventListener('input', (e) => { if (e.target.value !== '') wizState.returnRate = clampNumber(e.target.value, 0, 20, 5.0); });
+        document.getElementById('wiz-tax-toggle').addEventListener('click', () => { wizState.applyTax = !wizState.applyTax; renderWizardStep(); });
+      } else if (step === 'tsumitate_detail') {
+        wizardBody.innerHTML = `
+          <div class="space-y-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 mb-1">Q3. 毎月の積立額と運用条件を教えてください</h3>
+              <p class="text-xs text-slate-500">${wizState.currentAge}歳〜${wizState.endAge}歳の投信積立条件を設定します。</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <label class="block text-xs font-semibold text-slate-700">毎月の積立額</label>
+              <div class="relative">
+                <input id="wiz-tsu-monthly" type="text" inputmode="numeric" value="${Math.round(wizState.tsuMonthlyYen).toLocaleString('ja-JP')}" class="w-full pr-8 pl-3 py-2 text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <span class="absolute right-3 top-2.5 text-xs text-slate-500">円</span>
+              </div>
+              <p id="wiz-tsu-monthly-ref" class="text-[11px] text-slate-500 text-right tabular-nums">参考: ${formatRefJapaneseYen(wizState.tsuMonthlyYen)}</p>
+              <div class="flex gap-1.5">
+                ${[30000, 50000, 100000].map((v) => `<button type="button" data-wiz-tsu="${v}" class="flex-1 py-1 text-[11px] font-medium rounded-md border ${wizState.tsuMonthlyYen === v ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600'}">${formatRefJapaneseYen(v)}</button>`).join('')}
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-700">途中で積立額を変更する</span>
+                <button id="wiz-tsu-chg-toggle" type="button" role="switch" aria-checked="${wizState.tsuHasChange}" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent ${wizState.tsuHasChange ? 'bg-indigo-600' : 'bg-slate-300'} transition-colors">
+                  <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${wizState.tsuHasChange ? 'translate-x-4' : 'translate-x-0'}"></span>
+                </button>
+              </div>
+              <div class="${wizState.tsuHasChange ? '' : 'hidden'} grid grid-cols-2 gap-2 pt-2 border-t border-slate-200">
+                <div>
+                  <label class="block text-[11px] text-slate-600 mb-1">何歳から</label>
+                  <input id="wiz-tsu-chg-age" type="number" min="18" max="90" value="${wizState.tsuChangeAge}" class="w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-lg tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-600 mb-1">変更後の月額（円）</label>
+                  <input id="wiz-tsu-chg-yen" type="text" inputmode="numeric" value="${Math.round(wizState.tsuChangeYen).toLocaleString('ja-JP')}" class="w-full px-2.5 py-1.5 text-xs font-semibold text-right bg-white border border-slate-200 rounded-lg tabular-nums" />
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">想定運用利回り（年率）</label>
+                <div class="relative">
+                  <input id="wiz-tsu-ret" type="number" step="0.1" min="0" max="20" value="${wizState.returnRate}" class="w-full pr-6 pl-2.5 py-1.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums" />
+                  <span class="absolute right-2.5 top-1.5 text-xs text-slate-500">%</span>
+                </div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <div>
+                  <p class="text-[11px] font-semibold text-slate-800">課税（20.315%）</p>
+                  <p class="text-[10px] text-slate-500">NISAならOFF</p>
+                </div>
+                <button id="wiz-tsu-tax-toggle" type="button" role="switch" aria-checked="${wizState.applyTax}" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent ${wizState.applyTax ? 'bg-indigo-600' : 'bg-slate-300'} transition-colors">
+                  <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${wizState.applyTax ? 'translate-x-4' : 'translate-x-0'}"></span>
+                </button>
+              </div>
+            </div>
+            <div class="${wizState.applyTax ? 'hidden' : ''} p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label class="text-[11px] font-semibold text-emerald-900">NISA 残り非課税投資可能額（上限1,800万円）</label>
+              </div>
+              <input id="wiz-tsu-nisa" type="text" inputmode="numeric" value="${Math.round(wizState.nisaRemainingYen).toLocaleString('ja-JP')}" class="w-full px-2.5 py-1.5 text-sm font-bold text-right bg-white border border-emerald-200 rounded-lg tabular-nums" />
+              <p id="wiz-tsu-nisa-ref" class="text-[11px] text-slate-500 text-right tabular-nums">参考: ${formatRefJapaneseYen(wizState.nisaRemainingYen)}</p>
+            </div>
+          </div>
+        `;
+        bindWizYenInput('wiz-tsu-nisa', 'wiz-tsu-nisa-ref', () => wizState.nisaRemainingYen, (v) => { wizState.nisaRemainingYen = v; }, 18000000);
+        bindWizYenInput('wiz-tsu-monthly', 'wiz-tsu-monthly-ref', () => wizState.tsuMonthlyYen, (v) => { wizState.tsuMonthlyYen = v; }, 10000000);
+        wizardBody.querySelectorAll('[data-wiz-tsu]').forEach((b) => {
+          b.addEventListener('click', () => { wizState.tsuMonthlyYen = Number(b.dataset.wizTsu); renderWizardStep(); });
+        });
+        document.getElementById('wiz-tsu-chg-toggle').addEventListener('click', () => { wizState.tsuHasChange = !wizState.tsuHasChange; renderWizardStep(); });
+        const chgAge = document.getElementById('wiz-tsu-chg-age');
+        if (chgAge) chgAge.addEventListener('input', (e) => { if (e.target.value !== '') wizState.tsuChangeAge = clampNumber(e.target.value, 18, 90, 40); });
+        bindWizYenInput('wiz-tsu-chg-yen', null, () => wizState.tsuChangeYen, (v) => { wizState.tsuChangeYen = v; }, 10000000);
+        document.getElementById('wiz-tsu-ret').addEventListener('input', (e) => { if (e.target.value !== '') wizState.returnRate = clampNumber(e.target.value, 0, 20, 5.0); });
+        document.getElementById('wiz-tsu-tax-toggle').addEventListener('click', () => { wizState.applyTax = !wizState.applyTax; renderWizardStep(); });
+      } else if (step === 'pf_assets') {
+        wizardBody.innerHTML = `
+          <div class="space-y-3.5">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 mb-1">Q3. 現在の保有資産を教えてください（0円も可）</h3>
+              <p class="text-xs text-slate-500">個別株・インデックス投信・現預金の現在の残高を入力します。</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <label class="block text-xs font-semibold text-slate-700">個別株の保有額</label>
+              <div class="relative">
+                <input id="wiz-pf-stock" type="text" inputmode="numeric" value="${Math.round(wizState.pfStockYen).toLocaleString('ja-JP')}" class="w-full pr-8 pl-3 py-1.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums" />
+                <span class="absolute right-3 top-1.5 text-xs text-slate-500">円</span>
+              </div>
+              <p id="wiz-pf-stock-ref" class="text-[11px] text-slate-500 text-right tabular-nums">参考: ${formatRefJapaneseYen(wizState.pfStockYen)}</p>
+              <div class="grid grid-cols-2 gap-2 pt-1.5 border-t border-slate-200/80">
+                <div>
+                  <label class="block text-[11px] text-slate-600 mb-1">配当利回り（%）</label>
+                  <input id="wiz-pf-yield" type="number" step="0.1" min="0" max="20" value="${wizState.pfStockYield}" class="w-full px-2.5 py-1 text-xs font-semibold bg-white border border-slate-200 rounded-lg tabular-nums" />
+                </div>
+                <div class="flex items-center justify-between bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                  <span class="text-[11px] text-slate-700">配当を投信へ再投資</span>
+                  <button id="wiz-pf-reinvest" type="button" role="switch" aria-checked="${wizState.pfStockReinvest}" class="relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent ${wizState.pfStockReinvest ? 'bg-indigo-600' : 'bg-slate-300'}">
+                    <span class="pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow transition ${wizState.pfStockReinvest ? 'translate-x-3' : 'translate-x-0'}"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">インデックス投信</label>
+                <div class="relative">
+                  <input id="wiz-pf-index" type="text" inputmode="numeric" value="${Math.round(wizState.pfIndexYen).toLocaleString('ja-JP')}" class="w-full pr-8 pl-2.5 py-1.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums" />
+                  <span class="absolute right-2.5 top-1.5 text-xs text-slate-500">円</span>
+                </div>
+                <p id="wiz-pf-index-ref" class="text-[11px] text-slate-500 text-right mt-1 tabular-nums">参考: ${formatRefJapaneseYen(wizState.pfIndexYen)}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">現預金</label>
+                <div class="relative">
+                  <input id="wiz-pf-cash" type="text" inputmode="numeric" value="${Math.round(wizState.pfCashYen).toLocaleString('ja-JP')}" class="w-full pr-8 pl-2.5 py-1.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums" />
+                  <span class="absolute right-2.5 top-1.5 text-xs text-slate-500">円</span>
+                </div>
+                <p id="wiz-pf-cash-ref" class="text-[11px] text-slate-500 text-right mt-1 tabular-nums">参考: ${formatRefJapaneseYen(wizState.pfCashYen)}</p>
+              </div>
+            </div>
+          </div>
+        `;
+        bindWizYenInput('wiz-pf-stock', 'wiz-pf-stock-ref', () => wizState.pfStockYen, (v) => { wizState.pfStockYen = v; });
+        bindWizYenInput('wiz-pf-index', 'wiz-pf-index-ref', () => wizState.pfIndexYen, (v) => { wizState.pfIndexYen = v; });
+        bindWizYenInput('wiz-pf-cash', 'wiz-pf-cash-ref', () => wizState.pfCashYen, (v) => { wizState.pfCashYen = v; });
+        document.getElementById('wiz-pf-yield').addEventListener('input', (e) => { if (e.target.value !== '') wizState.pfStockYield = clampNumber(e.target.value, 0, 20, 3.5); });
+        document.getElementById('wiz-pf-reinvest').addEventListener('click', () => { wizState.pfStockReinvest = !wizState.pfStockReinvest; renderWizardStep(); });
+      } else if (step === 'pf_contrib') {
+        wizardBody.innerHTML = `
+          <div class="space-y-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 mb-1">Q4. 毎月の投信積立と運用前提を教えてください</h3>
+              <p class="text-xs text-slate-500">${wizState.currentAge}歳〜${wizState.endAge}歳までの積立と期待利回りを設定します。</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <label class="block text-xs font-semibold text-slate-700">毎月のインデックス積立額</label>
+              <div class="relative">
+                <input id="wiz-pf-monthly" type="text" inputmode="numeric" value="${Math.round(wizState.pfMonthlyIndexYen).toLocaleString('ja-JP')}" class="w-full pr-8 pl-3 py-2 text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums" />
+                <span class="absolute right-3 top-2.5 text-xs text-slate-500">円</span>
+              </div>
+              <p id="wiz-pf-monthly-ref" class="text-[11px] text-slate-500 text-right tabular-nums">参考: ${formatRefJapaneseYen(wizState.pfMonthlyIndexYen)}</p>
+              <div class="flex gap-1.5">
+                ${[0, 30000, 50000, 100000].map((v) => `<button type="button" data-wiz-pfm="${v}" class="flex-1 py-1 text-[11px] font-medium rounded-md border ${wizState.pfMonthlyIndexYen === v ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-600'}">${formatRefJapaneseYen(v)}</button>`).join('')}
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">投信の想定利回り（%）</label>
+                <input id="wiz-pf-ret" type="number" step="0.1" min="0" max="20" value="${wizState.returnRate}" class="w-full px-2.5 py-1.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums" />
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">想定インフレ率（%）</label>
+                <input id="wiz-pf-inf" type="number" step="0.1" min="0" max="15" value="${wizState.inflationRate}" class="w-full px-2.5 py-1.5 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div>
+                <p class="text-xs font-semibold text-slate-800">運用益・配当への課税（20.315%）</p>
+                <p class="text-[11px] text-slate-500">NISA等の非課税枠ならOFF</p>
+              </div>
+              <button id="wiz-pf-tax" type="button" role="switch" aria-checked="${wizState.applyTax}" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent ${wizState.applyTax ? 'bg-indigo-600' : 'bg-slate-300'} transition-colors">
+                <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${wizState.applyTax ? 'translate-x-4' : 'translate-x-0'}"></span>
+              </button>
+            </div>
+            <div class="${wizState.applyTax ? 'hidden' : ''} p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label class="text-[11px] font-semibold text-emerald-900">NISA 残り非課税投資可能額（上限1,800万円）</label>
+              </div>
+              <input id="wiz-pf-nisa" type="text" inputmode="numeric" value="${Math.round(wizState.nisaRemainingYen).toLocaleString('ja-JP')}" class="w-full px-2.5 py-1.5 text-sm font-bold text-right bg-white border border-emerald-200 rounded-lg tabular-nums" />
+              <p id="wiz-pf-nisa-ref" class="text-[11px] text-slate-500 text-right tabular-nums">参考: ${formatRefJapaneseYen(wizState.nisaRemainingYen)}</p>
+            </div>
+          </div>
+        `;
+        bindWizYenInput('wiz-pf-nisa', 'wiz-pf-nisa-ref', () => wizState.nisaRemainingYen, (v) => { wizState.nisaRemainingYen = v; }, 18000000);
+        bindWizYenInput('wiz-pf-monthly', 'wiz-pf-monthly-ref', () => wizState.pfMonthlyIndexYen, (v) => { wizState.pfMonthlyIndexYen = v; }, 10000000);
+        wizardBody.querySelectorAll('[data-wiz-pfm]').forEach((b) => {
+          b.addEventListener('click', () => { wizState.pfMonthlyIndexYen = Number(b.dataset.wizPfm); renderWizardStep(); });
+        });
+        document.getElementById('wiz-pf-ret').addEventListener('input', (e) => { if (e.target.value !== '') wizState.returnRate = clampNumber(e.target.value, 0, 20, 5.0); });
+        document.getElementById('wiz-pf-inf').addEventListener('input', (e) => { if (e.target.value !== '') wizState.inflationRate = clampNumber(e.target.value, 0, 15, 2.0); });
+        document.getElementById('wiz-pf-tax').addEventListener('click', () => { wizState.applyTax = !wizState.applyTax; renderWizardStep(); });
+      } else if (step === 'pf_withdraw') {
+        const isPct = wizState.pfWithdrawUnit === 'pct';
+        wizardBody.innerHTML = `
+          <div class="space-y-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 mb-1">Q5. 老後の取り崩し計画を設定しますか？</h3>
+              <p class="text-xs text-slate-500">取り崩し開始年齢や金額・定率を設定できます（後から複数ルールの追加も可能です）。</p>
+            </div>
+            <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-xs font-semibold text-slate-800">取り崩しを設定する</span>
+              <button id="wiz-w-enable" type="button" role="switch" aria-checked="${wizState.pfWithdrawEnabled}" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent ${wizState.pfWithdrawEnabled ? 'bg-indigo-600' : 'bg-slate-300'} transition-colors">
+                <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${wizState.pfWithdrawEnabled ? 'translate-x-4' : 'translate-x-0'}"></span>
+              </button>
+            </div>
+            <div class="${wizState.pfWithdrawEnabled ? '' : 'hidden'} p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] text-slate-600 mb-1">何歳から</label>
+                  <input id="wiz-w-age" type="number" min="18" max="110" value="${wizState.pfWithdrawAge}" class="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-200 rounded-lg tabular-nums" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-600 mb-1">頻度</label>
+                  <select id="wiz-w-mode" class="w-full px-2 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-lg">
+                    <option value="monthly" ${wizState.pfWithdrawMode === 'monthly' ? 'selected' : ''}>毎月</option>
+                    <option value="yearly" ${wizState.pfWithdrawMode === 'yearly' ? 'selected' : ''}>毎年</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-600 mb-1">指定方法</label>
+                  <select id="wiz-w-unit" class="w-full px-2 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-lg">
+                    <option value="yen" ${!isPct ? 'selected' : ''}>定額（円）</option>
+                    <option value="pct" ${isPct ? 'selected' : ''}>定率（%）</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">${isPct ? '取り崩し率（%）' : '取り崩し額（円）'}</label>
+                <input id="wiz-w-amt" type="text" inputmode="${isPct ? 'decimal' : 'numeric'}" value="${isPct ? wizState.pfWithdrawAmount : Math.round(wizState.pfWithdrawAmount).toLocaleString('ja-JP')}" class="w-full px-3 py-1.5 text-sm font-bold text-right bg-white border border-slate-200 rounded-lg tabular-nums" />
+                ${!isPct ? `<p id="wiz-w-amt-ref" class="text-[11px] text-slate-500 text-right mt-1 tabular-nums">参考: ${formatRefJapaneseYen(wizState.pfWithdrawAmount)}</p>` : ''}
+              </div>
+              <div class="${isPct ? '' : 'hidden'} pt-2 border-t border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-semibold text-slate-700">最低取り崩し額を設定（ON/OFF）</span>
+                  <button id="wiz-w-min-toggle" type="button" role="switch" aria-checked="${wizState.pfWithdrawMinEnabled}" class="relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border-2 border-transparent ${wizState.pfWithdrawMinEnabled ? 'bg-indigo-600' : 'bg-slate-300'}">
+                    <span class="pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow transition ${wizState.pfWithdrawMinEnabled ? 'translate-x-3' : 'translate-x-0'}"></span>
+                  </button>
+                </div>
+                <div class="${wizState.pfWithdrawMinEnabled ? '' : 'hidden'} flex items-center gap-2">
+                  <select id="wiz-w-min-period" class="px-2 py-1 text-xs font-medium bg-white border border-slate-200 rounded-lg">
+                    <option value="monthly" ${wizState.pfWithdrawMinPeriod === 'monthly' ? 'selected' : ''}>毎月</option>
+                    <option value="yearly" ${wizState.pfWithdrawMinPeriod === 'yearly' ? 'selected' : ''}>毎年</option>
+                  </select>
+                  <input id="wiz-w-min-yen" type="text" inputmode="numeric" value="${Math.round(wizState.pfWithdrawMinYen).toLocaleString('ja-JP')}" class="flex-1 px-2.5 py-1 text-xs font-bold text-right bg-white border border-slate-200 rounded-lg tabular-nums" />
+                  <span class="text-xs text-slate-600">円</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('wiz-w-enable').addEventListener('click', () => { wizState.pfWithdrawEnabled = !wizState.pfWithdrawEnabled; renderWizardStep(); });
+        const wAge = document.getElementById('wiz-w-age');
+        if (wAge) wAge.addEventListener('input', (e) => { if (e.target.value !== '') wizState.pfWithdrawAge = clampNumber(e.target.value, 18, 110, 65); });
+        const wMode = document.getElementById('wiz-w-mode');
+        if (wMode) wMode.addEventListener('change', (e) => { wizState.pfWithdrawMode = e.target.value; });
+        const wUnit = document.getElementById('wiz-w-unit');
+        if (wUnit) wUnit.addEventListener('change', (e) => {
+          wizState.pfWithdrawUnit = e.target.value;
+          wizState.pfWithdrawAmount = e.target.value === 'pct' ? 4 : 150000;
+          renderWizardStep();
+        });
+        const wAmt = document.getElementById('wiz-w-amt');
+        if (wAmt) {
+          if (isPct) {
+            wAmt.addEventListener('input', (e) => { if (e.target.value !== '' && !e.target.value.endsWith('.')) wizState.pfWithdrawAmount = clampNumber(e.target.value, 0, 100, 4); });
+          } else {
+            bindWizYenInput('wiz-w-amt', 'wiz-w-amt-ref', () => wizState.pfWithdrawAmount, (v) => { wizState.pfWithdrawAmount = v; }, 1000000000);
+          }
+        }
+        const wMinTog = document.getElementById('wiz-w-min-toggle');
+        if (wMinTog) wMinTog.addEventListener('click', () => { wizState.pfWithdrawMinEnabled = !wizState.pfWithdrawMinEnabled; renderWizardStep(); });
+        const wMinPer = document.getElementById('wiz-w-min-period');
+        if (wMinPer) wMinPer.addEventListener('change', (e) => { wizState.pfWithdrawMinPeriod = e.target.value; });
+        bindWizYenInput('wiz-w-min-yen', null, () => wizState.pfWithdrawMinYen, (v) => { wizState.pfWithdrawMinYen = v; }, 1000000000);
+      }
+    }
+
+    function applyWizardToSimulator() {
+      state.currentAge = wizState.currentAge;
+      state.inflationRate = wizState.inflationRate;
+      state.returnRate = wizState.returnRate;
+      state.applyTax = wizState.applyTax;
+      state.nisaRemainingYen = wizState.nisaRemainingYen;
+      state.activeTab = wizState.purpose;
+
+      els.currentAgeInput.value = state.currentAge;
+      els.currentAgeSlider.value = state.currentAge;
+      els.inflationInput.value = state.inflationRate.toFixed(1);
+      els.tsuInflationInput.value = state.inflationRate.toFixed(1);
+      els.returnInput.value = state.returnRate.toFixed(1);
+      els.tsuReturnInput.value = state.returnRate.toFixed(1);
+
+      if (wizState.purpose === 'reverse') {
+        state.retireAge = wizState.endAge;
+        state.targetPVYen = wizState.targetPVYen;
+        els.retireAgeInput.value = state.retireAge;
+        els.targetPvInput.value = Math.round(state.targetPVYen).toLocaleString('ja-JP');
+      } else if (wizState.purpose === 'tsumitate') {
+        state.tsuEndAge = wizState.endAge;
+        state.pfEndAge = wizState.endAge;
+        state.tsuMonthlyYen = wizState.tsuMonthlyYen;
+        state.pfMonthlyIndexYen = wizState.tsuMonthlyYen;
+        els.tsuEndAge.value = state.tsuEndAge;
+        els.pfEndAge.value = state.pfEndAge;
+        els.tsuMonthlyInput.value = Math.round(state.tsuMonthlyYen).toLocaleString('ja-JP');
+        els.tsuMonthlySlider.value = Math.min(300000, state.tsuMonthlyYen);
+        if (wizState.tsuHasChange) {
+          state.contribChanges = [{ id: state.nextContribChangeId++, age: wizState.tsuChangeAge, amount: wizState.tsuChangeYen }];
+        } else {
+          state.contribChanges = [];
+        }
+      } else if (wizState.purpose === 'portfolio') {
+        state.pfEndAge = wizState.endAge;
+        state.tsuEndAge = wizState.endAge;
+        state.pfInspectAge = wizState.endAge;
+        state.pfStockYen = wizState.pfStockYen;
+        state.pfStockYield = wizState.pfStockYield;
+        state.pfStockReinvest = wizState.pfStockReinvest;
+        state.pfIndexYen = wizState.pfIndexYen;
+        state.pfIndexReturn = wizState.returnRate;
+        state.pfCashYen = wizState.pfCashYen;
+        state.pfMonthlyIndexYen = wizState.pfMonthlyIndexYen;
+        state.tsuMonthlyYen = wizState.pfMonthlyIndexYen;
+
+        els.pfEndAge.value = state.pfEndAge;
+        els.pfInspectAge.value = state.pfInspectAge;
+        els.pfStockAmount.value = Math.round(state.pfStockYen).toLocaleString('ja-JP');
+        els.pfStockYield.value = state.pfStockYield.toFixed(1);
+        els.pfIndexAmount.value = Math.round(state.pfIndexYen).toLocaleString('ja-JP');
+        els.pfIndexReturn.value = state.pfIndexReturn.toFixed(1);
+        els.pfCashAmount.value = Math.round(state.pfCashYen).toLocaleString('ja-JP');
+        els.pfMonthlyIndex.value = Math.round(state.pfMonthlyIndexYen).toLocaleString('ja-JP');
+        els.tsuMonthlyInput.value = Math.round(state.tsuMonthlyYen).toLocaleString('ja-JP');
+
+        if (wizState.pfWithdrawEnabled) {
+          state.pfWithdrawals = [{
+            id: state.nextWithdrawalId++,
+            age: wizState.pfWithdrawAge,
+            mode: wizState.pfWithdrawMode,
+            unit: wizState.pfWithdrawUnit,
+            amount: wizState.pfWithdrawAmount,
+            minEnabled: wizState.pfWithdrawMinEnabled,
+            minYen: wizState.pfWithdrawMinYen,
+            minPeriod: wizState.pfWithdrawMinPeriod,
+          }];
+        } else {
+          state.pfWithdrawals = [];
+        }
+      }
+
+      closeWizard();
+      renderAll();
+    }
+
+    document.getElementById('open-wizard-btn').addEventListener('click', openWizard);
+    document.getElementById('banner-start-wizard-btn').addEventListener('click', openWizard);
+    document.getElementById('banner-close-btn').addEventListener('click', () => { wizardBanner.classList.add('hidden'); });
+    document.getElementById('wizard-close-btn').addEventListener('click', closeWizard);
+    wizardModal.addEventListener('click', (e) => { if (e.target === wizardModal) closeWizard(); });
+    wizardPrevBtn.addEventListener('click', () => { if (wizState.stepIdx > 0) { wizState.stepIdx--; renderWizardStep(); } });
+    wizardNextBtn.addEventListener('click', () => {
+      const steps = getWizardSteps();
+      if (wizState.stepIdx < steps.length - 1) { wizState.stepIdx++; renderWizardStep(); }
+    });
+    wizardApplyBtn.addEventListener('click', applyWizardToSimulator);
+
+    window.addEventListener('load', renderAll);
+  </script>
+</body>
+</html>
