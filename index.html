@@ -392,11 +392,13 @@
                 value="30000"
                 class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer"
               />
-              <div class="flex gap-1.5 mt-2.5">
-                <button type="button" data-monthly="10000" class="tsu-monthly-preset flex-1 py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">10,000円</button>
-                <button type="button" data-monthly="30000" class="tsu-monthly-preset flex-1 py-1.5 text-[11px] font-medium rounded-lg border border-blue-600 bg-blue-50 text-blue-700 transition tabular-nums">30,000円</button>
-                <button type="button" data-monthly="50000" class="tsu-monthly-preset flex-1 py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">50,000円</button>
-                <button type="button" data-monthly="100000" class="tsu-monthly-preset flex-1 py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">100,000円</button>
+              <div class="flex flex-wrap gap-1.5 mt-2.5">
+                <button type="button" data-monthly="0" class="tsu-monthly-preset flex-1 min-w-[60px] py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">0円</button>
+                <button type="button" data-monthly="5000" class="tsu-monthly-preset flex-1 min-w-[68px] py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">5,000円</button>
+                <button type="button" data-monthly="10000" class="tsu-monthly-preset flex-1 min-w-[68px] py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">10,000円</button>
+                <button type="button" data-monthly="30000" class="tsu-monthly-preset flex-1 min-w-[68px] py-1.5 text-[11px] font-medium rounded-lg border border-blue-600 bg-blue-50 text-blue-700 transition tabular-nums">30,000円</button>
+                <button type="button" data-monthly="50000" class="tsu-monthly-preset flex-1 min-w-[68px] py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">50,000円</button>
+                <button type="button" data-monthly="100000" class="tsu-monthly-preset flex-1 min-w-[68px] py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">100,000円</button>
               </div>
             </div>
 
@@ -1010,6 +1012,14 @@
                 <span class="absolute right-3 top-2 text-xs text-slate-500">円/月</span>
               </div>
               <p id="pf-monthly-index-ref" class="text-[11px] text-slate-500 mt-1 text-right tabular-nums">参考: 0円</p>
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                <button type="button" data-pf-monthly="0" class="pf-monthly-preset flex-1 min-w-[56px] py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">0円</button>
+                <button type="button" data-pf-monthly="5000" class="pf-monthly-preset flex-1 min-w-[64px] py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">5,000円</button>
+                <button type="button" data-pf-monthly="10000" class="pf-monthly-preset flex-1 min-w-[64px] py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">10,000円</button>
+                <button type="button" data-pf-monthly="30000" class="pf-monthly-preset flex-1 min-w-[64px] py-1.5 text-[11px] font-medium rounded-lg border border-blue-600 bg-blue-50 text-blue-700 transition tabular-nums">30,000円</button>
+                <button type="button" data-pf-monthly="50000" class="pf-monthly-preset flex-1 min-w-[64px] py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">50,000円</button>
+                <button type="button" data-pf-monthly="100000" class="pf-monthly-preset flex-1 min-w-[64px] py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums">100,000円</button>
+              </div>
             </div>
 
             <div class="pt-2 border-t border-slate-100 space-y-2.5">
@@ -2002,9 +2012,9 @@
       els.tsuMonthlyPresets.forEach((btn) => {
         const val = Number(btn.dataset.monthly);
         if (val === state.tsuMonthlyYen) {
-          btn.className = 'tsu-monthly-preset flex-1 py-1.5 text-[11px] font-medium rounded-lg border border-blue-600 bg-blue-50 text-blue-700 transition tabular-nums';
+          btn.className = 'tsu-monthly-preset flex-1 min-w-[68px] py-1.5 text-[11px] font-medium rounded-lg border border-blue-600 bg-blue-50 text-blue-700 transition tabular-nums';
         } else {
-          btn.className = 'tsu-monthly-preset flex-1 py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums';
+          btn.className = 'tsu-monthly-preset flex-1 min-w-[68px] py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums';
         }
       });
 
@@ -2743,6 +2753,14 @@
       if (document.activeElement !== els.pfMonthlyIndex) {
         els.pfMonthlyIndex.value = state.pfMonthlyIndexYen.toLocaleString('ja-JP');
       }
+      document.querySelectorAll('.pf-monthly-preset').forEach((btn) => {
+        const val = Number(btn.dataset.pfMonthly);
+        if (val === state.pfMonthlyIndexYen) {
+          btn.className = 'pf-monthly-preset flex-1 min-w-[64px] py-1.5 text-[11px] font-medium rounded-lg border border-blue-600 bg-blue-50 text-blue-700 transition tabular-nums';
+        } else {
+          btn.className = 'pf-monthly-preset flex-1 min-w-[64px] py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition tabular-nums';
+        }
+      });
 
       function syncSmallToggle(btn, knob, on) {
         btn.setAttribute('aria-checked', String(on));
@@ -4153,6 +4171,19 @@
     helpCloseBtn.addEventListener('click', closeHelpModal);
     helpOkBtn.addEventListener('click', closeHelpModal);
     helpModal.addEventListener('click', (e) => { if (e.target === helpModal) closeHelpModal(); });
+
+    // Tab 3 Index monthly contribution presets (synced with Tab 2)
+    document.querySelectorAll('.pf-monthly-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const v = Number(btn.dataset.pfMonthly);
+        state.pfMonthlyIndexYen = v;
+        state.tsuMonthlyYen = v;
+        els.pfMonthlyIndex.value = v.toLocaleString('ja-JP');
+        els.tsuMonthlyInput.value = v.toLocaleString('ja-JP');
+        els.tsuMonthlySlider.value = Math.min(200000, v);
+        renderAll();
+      });
+    });
 
     window.addEventListener('load', renderAll);
   </script>
