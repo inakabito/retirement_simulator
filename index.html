@@ -46,6 +46,13 @@
       </div>
       <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
         <button
+          id="open-help-btn"
+          type="button"
+          class="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 active:bg-slate-100 transition shadow-sm"
+        >
+          <span>? 使い方</span>
+        </button>
+        <button
           id="open-wizard-btn"
           type="button"
           class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 transition shadow-sm"
@@ -588,6 +595,52 @@
 
     <!-- View 3: Portfolio (Individual Stocks / Index / Cash + Withdrawals) -->
     <div id="view-portfolio" class="hidden">
+      <!-- Investment Portal JSON Import Bar -->
+      <div
+        id="pf-json-dropzone"
+        class="mb-5 p-4 rounded-2xl bg-white border-2 border-dashed border-indigo-200 hover:border-indigo-400 transition shadow-sm"
+      >
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="space-y-0.5">
+            <p class="text-xs sm:text-sm font-semibold text-slate-800">実戦型 投資ポータル連携（JSON取込）</p>
+            <p class="text-[11px] text-slate-500">書き出したJSONファイルをドロップ、またはボタンから選択して保有資産・配当利回り・口座内訳を一括反映します。</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <input id="pf-json-file-input" type="file" accept=".json,application/json" class="hidden" />
+            <button
+              id="pf-json-import-btn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 transition shadow-sm"
+            >
+              📂 投資ポータルのJSONを読み込む
+            </button>
+          </div>
+        </div>
+        <div id="pf-json-status" class="hidden mt-3 px-3 py-2 rounded-xl text-xs leading-relaxed"></div>
+        <!-- Imported Dividend & Growth Rate Summary Card -->
+        <div id="pf-div-growth-card" class="hidden mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p id="pf-net-div-text" class="text-xs font-semibold text-slate-800 tabular-nums">年間配当（手取り目安）: —</p>
+            <span id="pf-net-div-breakdown" class="text-[11px] text-slate-500 tabular-nums"></span>
+          </div>
+          <div id="pf-dg-info-row" class="hidden flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
+            <span id="pf-dg-actual-text" class="text-xs font-medium text-indigo-900 tabular-nums"></span>
+            <span id="pf-dg-ref-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">参考値</span>
+          </div>
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-slate-200/80">
+            <label for="pf-div-growth-mode" class="text-[11px] font-semibold text-slate-700">増配率の反映方法（長期試算の安全策）</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="pf-div-growth-mode" class="px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="conservative" selected>保守的（上限3.0%・推奨）</option>
+                <option value="actual">実績をそのまま反映</option>
+                <option value="fixed">固定（増配なし 0%）</option>
+              </select>
+              <span id="pf-dg-applied-badge" class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200 tabular-nums">反映中: 年率 0.0%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Left: Portfolio Inputs -->
         <section class="lg:col-span-5 space-y-5">
@@ -1198,6 +1251,61 @@
     </div>
   </div>
 
+  <!-- Help / Usage Guide Modal -->
+  <div id="help-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <div>
+          <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 mb-1">使い方ガイド</span>
+          <h2 id="help-title" class="text-base font-bold text-slate-900">老後資金シミュレーターの使い方</h2>
+        </div>
+        <button id="help-close-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition" aria-label="閉じる">✕</button>
+      </div>
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed flex-1">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+          <h3 class="text-xs font-bold text-slate-900">1. 3つの試算モードの使い分け</h3>
+          <ul class="space-y-1 text-xs text-slate-600 list-disc pl-4">
+            <li><strong class="text-slate-800">目標額から逆算</strong>：今の物価ベースで老後目標額（例：3,000万円）を用意するために「今いくら必要か」を出します。</li>
+            <li><strong class="text-slate-800">投信積立シミュレーション</strong>：毎月の積立額や途中変更ルールから将来残高・実質価値を試算します（「保有資産別」と連動）。</li>
+            <li><strong class="text-slate-800">保有資産別</strong>：個別株・投信・現預金の現在残高に積立・配当再投資・取り崩しを組み合わせて枯渇年齢まで試算します。</li>
+          </ul>
+          <p class="text-[11px] text-indigo-700 pt-1">迷ったときは上部の「質問に答えて自動入力」から順番に答えるだけで初期設定が完了します。</p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200/80 space-y-1.5">
+          <h3 class="text-xs font-bold text-indigo-900">2. 「実戦型 投資ポータル」JSON連携の手順</h3>
+          <ol class="space-y-1 text-xs text-slate-700 list-decimal pl-4">
+            <li>Python版「実戦型 投資ポータル」から連携用JSON（<code>investment_portal_to_retirement_v1</code>）を書き出します。</li>
+            <li>本アプリの<strong class="text-slate-900">「保有資産別」タブ上部</strong>にある読み込みエリアへファイルをドラッグ＆ドロップ、またはボタンから選択します。</li>
+            <li>個別株・投資信託・現預金・年間配当利回り・NISA/特定口座の内訳が自動反映され、グラフと試算結果が即座に更新されます。</li>
+          </ol>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/80 space-y-1.5">
+          <h3 class="text-xs font-bold text-emerald-900">3. 計算ルール（NISA枠・取り崩し順）</h3>
+          <ul class="space-y-1 text-xs text-slate-700 list-disc pl-4">
+            <li><strong class="text-slate-900">NISA枠（生涯1,800万円）</strong>：課税トグルがOFFのとき、「残り非課税投資可能額」を超えた新規積立・株元本追加・配当再投資は自動で課税口座（20.315%）扱いになります。</li>
+            <li><strong class="text-slate-900">取り崩し順</strong>：インデックス（特定→NISA） → 配当金（算入時） → 現預金 → 個別株（特定→NISA・算入時）</li>
+            <li><strong class="text-slate-900">評価外にした資産</strong>：個別株や配当の算入トグルをOFFにすると評価額・取り崩し対象から外れます（配当計算は裏で継続します）。</li>
+          </ul>
+        </div>
+
+        <p class="text-[11px] text-slate-500">※ 本アプリの計算結果は入力条件にもとづく目安です。NISA年間投資枠や売却時の枠再利用、損益通算などの個別税務は簡略化しています。</p>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/70 flex justify-end">
+        <button id="help-ok-btn" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div
+    id="app-toast"
+    role="status"
+    aria-live="polite"
+    class="fixed bottom-5 right-5 z-50 hidden max-w-sm px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium transition-all duration-300"
+  ></div>
+
   <script>
     const state = {
       currentAge: 30,
@@ -1216,6 +1324,12 @@
       pfStockSplitEnabled: false,
       pfStockNisaYen: 1500000,
       pfStockTaxableYen: 0,
+      pfDivGrowthMode: 'conservative',
+      pfWeightedDivGrowthPct: 0,
+      pfDivGrowthCoveragePct: 0,
+      pfDivGrowthYears: 0,
+      pfPortalNisaDiv: 0,
+      pfPortalTaxableDiv: 0,
       pfStockYield: 3.5,
       pfStockGrowth: 0.0,
       pfStockAddEnabled: false,
@@ -2388,8 +2502,16 @@
             stockTaxableBal += (addS - toNisaS);
           }
         }
+        // Effective dividend growth factor based on selected safety mode
+        const effDivGrowthPct = (() => {
+          const rawG = Number(state.pfWeightedDivGrowthPct) || 0;
+          if (rawG <= 0 || state.pfDivGrowthMode === 'fixed') return 0;
+          if (state.pfDivGrowthMode === 'actual') return rawG;
+          return Math.min(rawG, 3.0);
+        })();
+        const divGrowthFactor = effDivGrowthPct > 0 ? Math.pow(1 + effDivGrowthPct / 100, (m - 1) / 12) : 1;
         // Individual stock always generates dividends (NISA tax-free, Taxable 20.315% taxed)
-        const divIncome = stockNisaBal * (dStockFree / 12) + stockTaxableBal * (dStockTaxed / 12);
+        const divIncome = (stockNisaBal * (dStockFree / 12) + stockTaxableBal * (dStockTaxed / 12)) * divGrowthFactor;
         stockNisaBal *= (1 + gmStockFree);
         stockTaxableBal *= (1 + gmStockTaxed);
         stockPriceBal = stockNisaBal + stockTaxableBal;
@@ -2498,7 +2620,14 @@
       const finalTotalAtMax = getCountedTotal();
       const targetPV = state.targetPVYen;
       const diff = snapshotAtEndAge.real - targetPV;
-      const annualDiv = snapshotAtEndAge.stockPrice * (state.applyTax && !state.pfStockSplitEnabled ? dStockTaxed : dStockFree);
+      const endEffDivGrowthPct = (() => {
+        const rawG = Number(state.pfWeightedDivGrowthPct) || 0;
+        if (rawG <= 0 || state.pfDivGrowthMode === 'fixed') return 0;
+        if (state.pfDivGrowthMode === 'actual') return rawG;
+        return Math.min(rawG, 3.0);
+      })();
+      const endDivGrowthFactor = endEffDivGrowthPct > 0 ? Math.pow(1 + endEffDivGrowthPct / 100, targetYearOffset) : 1;
+      const annualDiv = snapshotAtEndAge.stockPrice * (state.applyTax && !state.pfStockSplitEnabled ? dStockTaxed : dStockFree) * endDivGrowthFactor;
       const realCashAtEnd = targetYearOffset === 0 ? snapshotAtEndAge.cash : snapshotAtEndAge.cash / Math.pow(1 + i, targetYearOffset);
 
       els.pfStockRefInput.textContent = '参考: ' + formatRefJapaneseYen(state.pfStockYen);
@@ -3118,6 +3247,12 @@
       state.pfStockSplitEnabled = false;
       state.pfStockNisaYen = 1500000;
       state.pfStockTaxableYen = 0;
+      state.pfDivGrowthMode = 'conservative';
+      state.pfWeightedDivGrowthPct = 0;
+      state.pfDivGrowthCoveragePct = 0;
+      state.pfDivGrowthYears = 0;
+      state.pfPortalNisaDiv = 0;
+      state.pfPortalTaxableDiv = 0;
       state.tsuMonthlyYen = 30000;
       state.tsuEndAge = 65;
       state.contribChanges = [];
@@ -3759,6 +3894,265 @@
       if (wizState.stepIdx < steps.length - 1) { wizState.stepIdx++; renderWizardStep(); }
     });
     wizardApplyBtn.addEventListener('click', applyWizardToSimulator);
+
+    // --- Investment Portal JSON Import ---
+    const pfJsonDropzone = document.getElementById('pf-json-dropzone');
+    const pfJsonFileInput = document.getElementById('pf-json-file-input');
+    const pfJsonImportBtn = document.getElementById('pf-json-import-btn');
+    const pfJsonStatus = document.getElementById('pf-json-status');
+    const pfDivGrowthCard = document.getElementById('pf-div-growth-card');
+    const pfNetDivText = document.getElementById('pf-net-div-text');
+    const pfNetDivBreakdown = document.getElementById('pf-net-div-breakdown');
+    const pfDgInfoRow = document.getElementById('pf-dg-info-row');
+    const pfDgActualText = document.getElementById('pf-dg-actual-text');
+    const pfDgRefBadge = document.getElementById('pf-dg-ref-badge');
+    const pfDivGrowthModeSelect = document.getElementById('pf-div-growth-mode');
+    const pfDgAppliedBadge = document.getElementById('pf-dg-applied-badge');
+    const appToast = document.getElementById('app-toast');
+
+    function getEffectiveDivGrowthPct() {
+      const rawG = Number(state.pfWeightedDivGrowthPct) || 0;
+      if (rawG <= 0 || state.pfDivGrowthMode === 'fixed') return 0;
+      if (state.pfDivGrowthMode === 'actual') return rawG;
+      return Math.min(rawG, 3.0);
+    }
+
+    function updateDivGrowthCardUI() {
+      if (!pfDivGrowthCard) return;
+      const netNisa = state.pfPortalNisaDiv || 0;
+      const netTaxable = (state.pfPortalTaxableDiv || 0) * (1 - TAX_RATE);
+      const totalNet = netNisa + netTaxable;
+      pfNetDivText.textContent = `年間配当（手取り目安）: ${formatYen(totalNet)}`;
+      pfNetDivBreakdown.textContent = `NISA非課税 ${formatYen(netNisa)} ＋ 特定税引後 ${formatYen(netTaxable)}`;
+
+      const rawG = Number(state.pfWeightedDivGrowthPct) || 0;
+      const cov = Number(state.pfDivGrowthCoveragePct) || 0;
+      const yrs = Number(state.pfDivGrowthYears) || 0;
+
+      if (rawG > 0 && cov > 0) {
+        pfDgInfoRow.classList.remove('hidden');
+        const yrsText = yrs > 0 ? ` / 平均${yrs.toFixed(1)}年分` : '';
+        pfDgActualText.textContent = `実績の加重平均増配率：年率${rawG.toFixed(2)}%（カバー率${cov.toFixed(1)}%${yrsText}）`;
+        pfDgRefBadge.classList.toggle('hidden', cov >= 50);
+      } else {
+        pfDgInfoRow.classList.add('hidden');
+      }
+
+      pfDivGrowthModeSelect.value = state.pfDivGrowthMode;
+      const eff = getEffectiveDivGrowthPct();
+      pfDgAppliedBadge.textContent = `反映中: 年率 ${eff.toFixed(2)}%`;
+    }
+
+    pfDivGrowthModeSelect.addEventListener('change', (e) => {
+      const v = e.target.value;
+      state.pfDivGrowthMode = (v === 'actual' || v === 'fixed') ? v : 'conservative';
+      updateDivGrowthCardUI();
+      renderPortfolio(true);
+    });
+    let toastTimer = null;
+
+    function showToast(message, isError = false) {
+      if (!appToast) return;
+      appToast.textContent = message;
+      appToast.className = isError
+        ? 'fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium bg-rose-600 border-rose-700 text-white transition-all duration-300'
+        : 'fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium bg-emerald-600 border-emerald-700 text-white transition-all duration-300';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        appToast.classList.add('hidden');
+      }, 4500);
+    }
+
+    function setJsonStatus(htmlMsg, isError = false) {
+      if (!pfJsonStatus) return;
+      pfJsonStatus.innerHTML = htmlMsg;
+      pfJsonStatus.className = isError
+        ? 'mt-3 px-3 py-2 rounded-xl text-xs leading-relaxed bg-rose-50 border border-rose-200 text-rose-800'
+        : 'mt-3 px-3 py-2 rounded-xl text-xs leading-relaxed bg-emerald-50 border border-emerald-200 text-emerald-900';
+    }
+
+    function formatExportedAtJP(raw) {
+      if (!raw || typeof raw !== 'string') return '日時不明';
+      const d = new Date(raw);
+      if (Number.isNaN(d.getTime())) return raw;
+      const y = d.getFullYear();
+      const mo = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${y}/${mo}/${day} ${hh}:${mm}`;
+    }
+
+    function validateNonNegNumber(obj, key) {
+      if (!(key in obj) || obj[key] === null || obj[key] === undefined) return 0;
+      const n = Number(obj[key]);
+      if (!Number.isFinite(n) || n < 0) {
+        throw new Error(`「${key}」の値が不正です（0以上の数値である必要があります）。`);
+      }
+      return n;
+    }
+
+    function applyPortalJsonData(data) {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw new Error('JSONファイルの構造が正しくありません。');
+      }
+      if (data.schema !== 'investment_portal_to_retirement_v1') {
+        throw new Error('非対応のファイル形式です（schema が "investment_portal_to_retirement_v1" のJSONを選択してください）。');
+      }
+      if (!data.summary || typeof data.summary !== 'object' || Array.isArray(data.summary)) {
+        throw new Error('JSON内に summary データが見つかりませんでした。');
+      }
+
+      const s = data.summary;
+      const stockVal = Math.round(validateNonNegNumber(s, 'individualStockValue'));
+      const fundVal = Math.round(validateNonNegNumber(s, 'mutualFundValue'));
+      const cashVal = Math.round(validateNonNegNumber(s, 'cashValue'));
+      const annualDiv = validateNonNegNumber(s, 'annualDividendBeforeTax');
+      const nisaVal = validateNonNegNumber(s, 'nisaValue');
+      const taxableVal = validateNonNegNumber(s, 'taxableValue');
+      const nisaDiv = validateNonNegNumber(s, 'nisaDividend');
+      const taxableDiv = validateNonNegNumber(s, 'taxableDividend');
+      const weightedDG = validateNonNegNumber(s, 'weightedDividendGrowthPct');
+      const dgCoverage = validateNonNegNumber(s, 'dividendGrowthCoveragePct');
+      const dgYears = validateNonNegNumber(s, 'dividendGrowthYears');
+
+      // Store portal dividend & dividend growth rate fields
+      if (nisaDiv > 0 || taxableDiv > 0) {
+        state.pfPortalNisaDiv = nisaDiv;
+        state.pfPortalTaxableDiv = taxableDiv;
+      } else if (annualDiv > 0) {
+        const nisaRatio = (nisaVal + taxableVal) > 0 ? (nisaVal / (nisaVal + taxableVal)) : (state.applyTax ? 0 : 1);
+        state.pfPortalNisaDiv = annualDiv * nisaRatio;
+        state.pfPortalTaxableDiv = annualDiv * (1 - nisaRatio);
+      } else {
+        state.pfPortalNisaDiv = 0;
+        state.pfPortalTaxableDiv = 0;
+      }
+      state.pfWeightedDivGrowthPct = weightedDG;
+      state.pfDivGrowthCoveragePct = dgCoverage;
+      state.pfDivGrowthYears = dgYears;
+
+      // Update portfolio balances
+      state.pfStockYen = clampNumber(stockVal, 0, 10000000000, state.pfStockYen);
+      state.pfIndexYen = clampNumber(fundVal, 0, 10000000000, state.pfIndexYen);
+      state.pfCashYen = clampNumber(cashVal, 0, 10000000000, state.pfCashYen);
+
+      // Update stock dividend yield from annualDividendBeforeTax / individualStockValue
+      let yieldNote = '';
+      if (stockVal > 0) {
+        const rawYield = (annualDiv / stockVal) * 100;
+        const roundedYield = Math.round(clampNumber(rawYield, 0, 20, state.pfStockYield) * 10) / 10;
+        state.pfStockYield = roundedYield;
+        yieldNote = `配当利回り ${roundedYield.toFixed(1)}%（年配 ${formatYen(annualDiv)}）`;
+      } else {
+        yieldNote = `年間配当金 ${formatYen(annualDiv)}`;
+      }
+
+      // Update optional NISA / Taxable split for individual stocks
+      let splitNote = '';
+      if (stockVal > 0 && (nisaVal + taxableVal) > 0) {
+        let stockNisa = 0;
+        let stockTaxable = 0;
+        if (Math.abs((nisaVal + taxableVal) - stockVal) <= 10) {
+          stockNisa = Math.round(nisaVal);
+          stockTaxable = Math.round(taxableVal);
+          splitNote = `内訳: NISA ${formatYen(stockNisa)} / 特定 ${formatYen(stockTaxable)}`;
+        } else if (nisaVal >= fundVal && Math.abs((nisaVal - fundVal + taxableVal) - stockVal) <= 10) {
+          stockNisa = Math.round(nisaVal - fundVal);
+          stockTaxable = Math.round(taxableVal);
+          splitNote = `内訳（投信NISA控除後）: NISA ${formatYen(stockNisa)} / 特定 ${formatYen(stockTaxable)}`;
+        } else {
+          const ratio = nisaVal / (nisaVal + taxableVal);
+          stockNisa = Math.round(stockVal * ratio);
+          stockTaxable = Math.max(0, stockVal - stockNisa);
+          splitNote = `内訳（口座比率按分）: NISA ${formatYen(stockNisa)} / 特定 ${formatYen(stockTaxable)}`;
+        }
+        state.pfStockSplitEnabled = true;
+        state.pfStockNisaYen = stockNisa;
+        state.pfStockTaxableYen = stockTaxable;
+      }
+
+      // Reflect values into DOM inputs
+      els.pfStockAmount.value = state.pfStockYen.toLocaleString('ja-JP');
+      els.pfStockYield.value = state.pfStockYield.toFixed(1);
+      els.pfStockNisa.value = state.pfStockNisaYen.toLocaleString('ja-JP');
+      els.pfStockTaxable.value = state.pfStockTaxableYen.toLocaleString('ja-JP');
+      els.pfIndexAmount.value = state.pfIndexYen.toLocaleString('ja-JP');
+      els.pfCashAmount.value = state.pfCashYen.toLocaleString('ja-JP');
+
+      // Re-render everything immediately
+      renderAll();
+
+      const timeStr = formatExportedAtJP(data.exportedAt);
+      const msg = `投資ポータルの最新データ（${timeStr}時点）を反映しました`;
+      const detail = `個別株 ${formatYen(state.pfStockYen)} / 投信 ${formatYen(state.pfIndexYen)} / 現預金 ${formatYen(state.pfCashYen)} / ${yieldNote}${splitNote ? ' / ' + splitNote : ''}`;
+      setJsonStatus(`<strong>${msg}</strong><br /><span class="text-[11px] text-emerald-800 tabular-nums">${detail}</span>`, false);
+      pfDivGrowthCard.classList.remove('hidden');
+      updateDivGrowthCardUI();
+      showToast(msg, false);
+    }
+
+    function handlePortalJsonFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          applyPortalJsonData(parsed);
+        } catch (err) {
+          const errMsg = err instanceof SyntaxError
+            ? 'JSONファイルの解析に失敗しました。ファイルが破損しているか、正しいJSON形式ではありません。'
+            : (err.message || 'JSONの読み込みに失敗しました。');
+          setJsonStatus(`<strong>読み込みエラー：</strong>${errMsg}`, true);
+          showToast('JSONの読み込みに失敗しました', true);
+        } finally {
+          pfJsonFileInput.value = '';
+        }
+      };
+      reader.onerror = () => {
+        setJsonStatus('<strong>読み込みエラー：</strong>ファイルの読み込み中に問題が発生しました。', true);
+        showToast('ファイルの読み込みに失敗しました', true);
+        pfJsonFileInput.value = '';
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    pfJsonImportBtn.addEventListener('click', () => pfJsonFileInput.click());
+    pfJsonFileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      handlePortalJsonFile(file);
+    });
+
+    ['dragenter', 'dragover'].forEach((evt) => {
+      pfJsonDropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        pfJsonDropzone.classList.add('border-indigo-500', 'bg-indigo-50/50');
+      });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      pfJsonDropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        pfJsonDropzone.classList.remove('border-indigo-500', 'bg-indigo-50/50');
+      });
+    });
+    pfJsonDropzone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      handlePortalJsonFile(file);
+    });
+
+    // --- Help Modal ---
+    const helpModal = document.getElementById('help-modal');
+    const openHelpBtn = document.getElementById('open-help-btn');
+    const helpCloseBtn = document.getElementById('help-close-btn');
+    const helpOkBtn = document.getElementById('help-ok-btn');
+
+    function closeHelpModal() { helpModal.classList.add('hidden'); }
+    openHelpBtn.addEventListener('click', () => helpModal.classList.remove('hidden'));
+    helpCloseBtn.addEventListener('click', closeHelpModal);
+    helpOkBtn.addEventListener('click', closeHelpModal);
+    helpModal.addEventListener('click', (e) => { if (e.target === helpModal) closeHelpModal(); });
 
     window.addEventListener('load', renderAll);
   </script>
