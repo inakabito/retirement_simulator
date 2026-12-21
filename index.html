@@ -730,6 +730,25 @@
               <span id="pf-dg-applied-badge" class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200 tabular-nums">反映中: 年率 0.0%</span>
             </div>
           </div>
+          <!-- Imported Price Growth Rate (Weighted Average) -->
+          <div id="pf-pg-section" class="hidden pt-2.5 border-t border-slate-200 space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="pf-pg-actual-text" class="text-xs font-medium text-indigo-900 tabular-nums"></span>
+              <span id="pf-pg-ref-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">参考値</span>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <label for="pf-price-growth-mode" class="text-[11px] font-semibold text-slate-700">株価上昇率の反映方法</label>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="pf-price-growth-mode" class="px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="conservative" selected>保守的（上限3.0%・推奨）</option>
+                  <option value="actual">実績をそのまま反映</option>
+                  <option value="manual">手入力のまま維持（反映しない）</option>
+                </select>
+                <span id="pf-pg-applied-badge" class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200 tabular-nums">反映中: 年率 0.0%</span>
+              </div>
+            </div>
+            <p class="text-[10px] text-slate-500 leading-snug">※ 相場環境で大きくブレるため、過去実績は将来の株価上昇を保証するものではありません。</p>
+          </div>
         </div>
       </div>
 
@@ -1430,6 +1449,11 @@
       pfDivGrowthYears: 0,
       pfPortalNisaDiv: 0,
       pfPortalTaxableDiv: 0,
+      pfPriceGrowthMode: 'conservative',
+      pfWeightedPriceGrowthPct: 0,
+      pfPriceGrowthCoveragePct: 0,
+      pfPriceGrowthYears: 0,
+      pfManualStockGrowth: 0.0,
       extRetirementAllowanceYen: 0,
       extPlanNisaMonthly: 0,
       extPlanIdecoMonthly: 0,
@@ -3202,6 +3226,11 @@
     els.pfStockGrowth.addEventListener('input', (e) => {
       if (e.target.value === '' || e.target.value === '-') return;
       state.pfStockGrowth = clampNumber(e.target.value, -20, 30, 0.0);
+      state.pfManualStockGrowth = state.pfStockGrowth;
+      if ((Number(state.pfPriceGrowthCoveragePct) || 0) > 0) {
+        state.pfPriceGrowthMode = 'manual';
+        updateDivGrowthCardUI();
+      }
       renderPortfolio(true);
     });
     els.pfStockGrowth.addEventListener('blur', () => { els.pfStockGrowth.value = state.pfStockGrowth.toFixed(1); });
@@ -3371,6 +3400,11 @@
       state.pfDivGrowthYears = 0;
       state.pfPortalNisaDiv = 0;
       state.pfPortalTaxableDiv = 0;
+      state.pfPriceGrowthMode = 'conservative';
+      state.pfWeightedPriceGrowthPct = 0;
+      state.pfPriceGrowthCoveragePct = 0;
+      state.pfPriceGrowthYears = 0;
+      state.pfManualStockGrowth = 0.0;
       state.extRetirementAllowanceYen = 0;
       state.extPlanNisaMonthly = 0;
       state.extPlanIdecoMonthly = 0;
@@ -4028,6 +4062,32 @@
     const pfDgRefBadge = document.getElementById('pf-dg-ref-badge');
     const pfDivGrowthModeSelect = document.getElementById('pf-div-growth-mode');
     const pfDgAppliedBadge = document.getElementById('pf-dg-applied-badge');
+    const pfPgSection = document.getElementById('pf-pg-section');
+    const pfPgActualText = document.getElementById('pf-pg-actual-text');
+    const pfPgRefBadge = document.getElementById('pf-pg-ref-badge');
+    const pfPriceGrowthModeSelect = document.getElementById('pf-price-growth-mode');
+    const pfPgAppliedBadge = document.getElementById('pf-pg-applied-badge');
+
+    function parseOptionalFiniteNumber(obj, key) {
+      if (!(key in obj) || obj[key] === null || obj[key] === undefined) return 0;
+      const n = Number(obj[key]);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function applySelectedPriceGrowthToState() {
+      const cov = Number(state.pfPriceGrowthCoveragePct) || 0;
+      const rawPG = Number(state.pfWeightedPriceGrowthPct) || 0;
+      if (cov <= 0) return;
+      if (state.pfPriceGrowthMode === 'manual') {
+        state.pfStockGrowth = clampNumber(state.pfManualStockGrowth, -20, 30, 0.0);
+      } else if (state.pfPriceGrowthMode === 'actual') {
+        state.pfStockGrowth = Math.round(clampNumber(rawPG, -20, 30, 0.0) * 10) / 10;
+      } else {
+        // conservative: cap upward growth at 3.0%, keep negative actual as-is (clamped to -20%)
+        state.pfStockGrowth = Math.round(clampNumber(Math.min(rawPG, 3.0), -20, 3.0, 0.0) * 10) / 10;
+      }
+      els.pfStockGrowth.value = state.pfStockGrowth.toFixed(1);
+    }
     const appToast = document.getElementById('app-toast');
 
     function getEffectiveDivGrowthPct() {
@@ -4061,7 +4121,31 @@
       pfDivGrowthModeSelect.value = state.pfDivGrowthMode;
       const eff = getEffectiveDivGrowthPct();
       pfDgAppliedBadge.textContent = `反映中: 年率 ${eff.toFixed(2)}%`;
+
+      const pgCov = Number(state.pfPriceGrowthCoveragePct) || 0;
+      const pgRaw = Number(state.pfWeightedPriceGrowthPct) || 0;
+      const pgYrs = Number(state.pfPriceGrowthYears) || 0;
+      if (pgCov > 0) {
+        pfPgSection.classList.remove('hidden');
+        const pgYrsText = pgYrs > 0 ? ` / 平均${pgYrs.toFixed(1)}年分` : '';
+        pfPgActualText.textContent = `実績の株価上昇率（個別株・評価額加重平均）：年率${pgRaw.toFixed(2)}%（カバー率${pgCov.toFixed(1)}%${pgYrsText}）`;
+        pfPgRefBadge.classList.toggle('hidden', pgCov >= 50);
+        pfPriceGrowthModeSelect.value = state.pfPriceGrowthMode;
+        pfPgAppliedBadge.textContent = state.pfPriceGrowthMode === 'manual'
+          ? `反映中: 手入力 ${Number(state.pfStockGrowth).toFixed(1)}%`
+          : `反映中: 年率 ${Number(state.pfStockGrowth).toFixed(1)}%`;
+      } else {
+        pfPgSection.classList.add('hidden');
+      }
     }
+
+    pfPriceGrowthModeSelect.addEventListener('change', (e) => {
+      const v = e.target.value;
+      state.pfPriceGrowthMode = (v === 'actual' || v === 'manual') ? v : 'conservative';
+      applySelectedPriceGrowthToState();
+      updateDivGrowthCardUI();
+      renderPortfolio(true);
+    });
 
     pfDivGrowthModeSelect.addEventListener('change', (e) => {
       const v = e.target.value;
@@ -4151,6 +4235,20 @@
       state.pfWeightedDivGrowthPct = weightedDG;
       state.pfDivGrowthCoveragePct = dgCoverage;
       state.pfDivGrowthYears = dgYears;
+
+      // Store weighted price growth fields (negative values allowed!)
+      const weightedPG = parseOptionalFiniteNumber(s, 'weightedPriceGrowthPct');
+      const pgCoverage = validateNonNegNumber(s, 'priceGrowthCoveragePct');
+      const pgYears = validateNonNegNumber(s, 'priceGrowthYears');
+      if ((Number(state.pfPriceGrowthCoveragePct) || 0) <= 0 || state.pfPriceGrowthMode === 'manual') {
+        state.pfManualStockGrowth = state.pfStockGrowth;
+      }
+      state.pfWeightedPriceGrowthPct = weightedPG;
+      state.pfPriceGrowthCoveragePct = pgCoverage;
+      state.pfPriceGrowthYears = pgYears;
+      if (pgCoverage > 0) {
+        applySelectedPriceGrowthToState();
+      }
 
       // Update portfolio balances
       state.pfStockYen = clampNumber(stockVal, 0, 10000000000, state.pfStockYen);
@@ -4357,7 +4455,7 @@
       els.pfMonthlyIndex.value = Math.round(state.pfMonthlyIndexYen).toLocaleString('ja-JP');
       els.pfNisaRemaining.value = Math.round(state.nisaRemainingYen).toLocaleString('ja-JP');
       extPlanClearBtn.classList.toggle('hidden', !(state.extRetirementAllowanceYen > 0));
-      if (state.pfWeightedDivGrowthPct > 0 || state.pfPortalNisaDiv > 0 || state.pfPortalTaxableDiv > 0) {
+      if (state.pfWeightedDivGrowthPct > 0 || state.pfPriceGrowthCoveragePct > 0 || state.pfPortalNisaDiv > 0 || state.pfPortalTaxableDiv > 0) {
         pfDivGrowthCard.classList.remove('hidden');
         updateDivGrowthCardUI();
       }
